@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { DATA_FILE_NAME, FOLDER_NAME, HISTORY_FOLDER_NAME, LEDGER_FOLDER_NAME, LEGACY_FOLDER_NAME } from '../google/drive'
 import { PAGES } from '../site'
 import { Link } from './Site'
@@ -17,11 +17,14 @@ interface Props {
   onSignOut: () => void
   onLeaveLocal: () => void
   onDeleteLocal: () => void
+  onClearBrowserCache?: () => Promise<void> | void
   onClose: () => void
 }
 
-export function DataPrivacy({ mode, email, busy, saving, dirty, hasSaved, error, onDownload, onUpload, onSignOut, onLeaveLocal, onDeleteLocal, onClose }: Props) {
+export function DataPrivacy({ mode, email, busy, saving, dirty, hasSaved, error, onDownload, onUpload, onSignOut, onLeaveLocal, onDeleteLocal, onClearBrowserCache, onClose }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
+  const [clearingCache, setClearingCache] = useState(false)
+  const [cacheCleared, setCacheCleared] = useState(false)
   useEffect(() => {
     ref.current?.showModal()
     ref.current?.querySelector('button')?.focus()
@@ -63,6 +66,20 @@ export function DataPrivacy({ mode, email, busy, saving, dirty, hasSaved, error,
             <a href="https://drive.google.com/drive/my-drive" target="_blank" rel="noopener noreferrer">前往 Google Drive 手動刪除</a>
             <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer">前往 Google 帳戶撤銷授權</a>
           </div>
+          {onClearBrowserCache && <>
+            <p className="muted small">此瀏覽器會暫存加密後的 Drive 快取（30 天）與帳單密碼解密金鑰；在共用裝置登出前可一併清除（不影響 Google Drive 上的檔案）。</p>
+            <button type="button" disabled={busy || clearingCache} onClick={async () => {
+              if (!confirm('確定清除此瀏覽器的 Drive 加密快取與帳單密碼金鑰？Google Drive 上的檔案不會受影響，之後需重新輸入帳單密碼。')) return
+              setClearingCache(true)
+              try {
+                await onClearBrowserCache()
+                setCacheCleared(true)
+              } finally {
+                setClearingCache(false)
+              }
+            }}>清除此瀏覽器快取與密碼金鑰</button>
+            {cacheCleared && <p role="status" className="notice">已清除此瀏覽器的 Drive 加密快取與帳單密碼金鑰。</p>}
+          </>}
           <button type="button" onClick={onSignOut} disabled={busy}>登出</button>
         </> : <>
           <p>離開本機模式會保留已儲存的財務資料，供下次在此瀏覽器繼續使用。</p>

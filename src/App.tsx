@@ -17,6 +17,8 @@ import {
 } from './google/auth'
 import { clearHistoryCache } from './priceHistory'
 import { MissingPartError, emptyDriveState, loadDrive, mergeParts, missingParts, readGroup, saveDrive, skippedNotice, storedSizes, withHeldParts, type DriveState } from './google/driveStore'
+import { clearDriveCache } from './google/driveCache'
+import { clearStatementPasswordKey } from './statementPasswords'
 import { ledgerPart } from './dataParts'
 import { applyFetchedRates, emptyData, missingRates, parseWealthData, ratesStale, usedCurrencies, type WealthData } from './model'
 import { finishSave } from './saveState'
@@ -697,6 +699,10 @@ export default function App() {
         onSignOut={signOut}
         onLeaveLocal={() => leaveLocal()}
         onDeleteLocal={() => leaveLocal(true)}
+        onClearBrowserCache={user ? async () => {
+          const scope = `google:${user.sub}`
+          await Promise.all([clearDriveCache(scope), clearStatementPasswordKey(scope)])
+        } : undefined}
         onClose={closeDataPrivacy}
       />}
 

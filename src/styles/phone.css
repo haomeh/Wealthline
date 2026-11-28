@@ -184,6 +184,7 @@
 
 /* Bank ledger page: rows listed by month, each with its day, account and category under the description. */
 .bank-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 4px 0 8px; }
+.bank-filter-search { grid-column: 1 / -1; }
 .bank-swipe-hint { display: none; margin: 0 0 4px; }
 .swipe-icon { display: contents; }
 .bank-filter-summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 0 0 4px; color: var(--ink-2); font-size: 13px; }

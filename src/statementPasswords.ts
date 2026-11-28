@@ -68,6 +68,27 @@ async function deviceKey(scope:string,create=false):Promise<DeviceKey|null> {
   } finally {db.close()}
 }
 
+export async function clearStatementPasswordKey(scope:string):Promise<void> {
+  if(!scope || !globalThis.indexedDB) return
+  try {
+    const db = await new Promise<IDBDatabase>((resolve,reject)=>{
+      const request = indexedDB.open('wealthline-statement-keys',1)
+      request.onupgradeneeded = ()=>request.result.createObjectStore('keys')
+      request.onerror = ()=>reject(request.error)
+      request.onsuccess = ()=>resolve(request.result)
+    })
+    try {
+      if(!db.objectStoreNames?.contains('keys')) return
+      await new Promise<void>((resolve,reject)=>{
+        const tx = db.transaction('keys','readwrite')
+        tx.objectStore('keys').delete(scope)
+        tx.oncomplete = ()=>resolve()
+        tx.onerror = tx.onabort = ()=>reject(tx.error)
+      })
+    } finally {db.close()}
+  } catch { /* Best-effort cleanup. */ }
+}
+
 export async function saveStatementPassword(scope:string,label:string,password:string,id:string=crypto.randomUUID()) {
   try {return await sealStatementPassword(scope,id,label,password,(await deviceKey(scope,true))!)}
   catch {throw new Error('密碼設定未保存。請確認密碼與瀏覽器儲存權限，或改用手動輸入。')}

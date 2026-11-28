@@ -111,6 +111,12 @@ test('Google management names the active account and opens only manual external 
   assert.ok(external.every((a) => a.rel.includes('noopener')))
   assert.equal(requests.length, before)
   assert.equal(button('刪除此瀏覽器中的財務資料'), undefined)
+  const clearBtn = button('清除此瀏覽器快取與密碼金鑰')
+  assert.ok(clearBtn)
+  await click(clearBtn)
+  await settle()
+  await settle()
+  assert.match(dialog.textContent, /已清除此瀏覽器的 Drive 加密快取與帳單密碼金鑰/)
 })
 
 test('canceling local deletion preserves saved data and keeps the session', async () => {

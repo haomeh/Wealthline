@@ -35,9 +35,23 @@ export function Expenses({data,onChange,busy,passwordScope,recordId,returnTo,imp
   const [managingPasswords,setManagingPasswords] = useState(false)
   const [ruleExpense,setRuleExpense] = useState<{expense:Expense;index?:number}|null>(null)
   const [quick,setQuick] = useState(false)
+  const [search,setSearch] = useState('')
   const expenses = data.expenses ?? []
   const rules = data.expenseCategoryRules ?? []
   const passwords = data.statementPasswords ?? []
+  const query = search.trim().toLowerCase()
+  const filteredExpenses = useMemo(() => {
+    const list = data.expenses ?? []
+    const activeRules = data.expenseCategoryRules ?? []
+    return !query ? list : list.filter(e =>
+      e.description.toLowerCase().includes(query) ||
+      e.card.toLowerCase().includes(query) ||
+      e.date.includes(query) ||
+      e.currency.toLowerCase().includes(query) ||
+      String(e.amount).includes(query) ||
+      expenseCategory(e, activeRules).toLowerCase().includes(query)
+    )
+  }, [data.expenses, data.expenseCategoryRules, query])
   const unclassified = useMemo(()=>(data.expenses ?? []).filter(e=>expenseCategory(e,data.expenseCategoryRules ?? [])==='未分類').length,[data.expenses,data.expenseCategoryRules])
   const passwordSettings = usePasswordSettings({data,busy,onChange})
   const passwordDialog = managingPasswords && passwordScope && <StatementPasswordSettings scope={passwordScope} passwords={passwords} busy={busy} onClose={()=>setManagingPasswords(false)} {...passwordSettings}/>
@@ -72,7 +86,11 @@ export function Expenses({data,onChange,busy,passwordScope,recordId,returnTo,imp
       <h3>{expenses.length} 筆交易</h3>
       {unclassified>0 && <QuickClassifyCallout count={unclassified} what="筆消費未分類" busy={busy} onStart={()=>setQuick(true)}/>}
       {quick && <QuickClassify data={data} onChange={onChange} busy={busy} sources={['card']} onClose={()=>setQuick(false)}/>}
-      <ExpenseRecords expenses={expenses} rules={rules} busy={busy} showCategory onEdit={setEditing} onRule={(expense,index)=>setRuleExpense({expense,index})} />
+      <div className="bank-fields">
+        <label className="field"><span>搜尋</span><input type="search" aria-label="搜尋信用卡消費" placeholder="商家、卡片、分類、日期或金額…" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+      </div>
+      {query && <p className="bank-filter-summary"><span>{filteredExpenses.length} / {expenses.length} 筆符合搜尋</span><button type="button" className="link" onClick={()=>setSearch('')}>清除搜尋</button></p>}
+      {!filteredExpenses.length ? <p className="empty">沒有符合搜尋的消費紀錄。</p> : <ExpenseRecords expenses={filteredExpenses} rules={rules} busy={busy} showCategory onEdit={setEditing} onRule={(expense,index)=>setRuleExpense({expense,index})} />}
     </section>}
   </div>
 }
