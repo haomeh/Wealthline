@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState, type ComponentProps } from 'react'
 import { fmt } from '../format'
 import { importPositionCsv, importSheet, type ImportResult } from '../importSheet'
 import { CSV_MAX_BYTES, CsvError, csvErrorText, decodeCsv, hasCsvHeader } from '../csvImport'
@@ -59,7 +59,8 @@ export function Accounts({ data, onChange, view, setView, onBack, onRefreshPrice
 
   if (view.page === 'new' || (view.page === 'edit' && current)) {
     return (
-      <AccountForm
+      <AccountEditor
+        key={current?.id ?? 'new'}
         account={current}
         accounts={data.accounts}
         onSave={(a) => {
@@ -72,7 +73,6 @@ export function Accounts({ data, onChange, view, setView, onBack, onRefreshPrice
         onDelete={
           current &&
           (() => {
-            if (!confirm(`刪除帳戶「${current.name}」以及其中所有餘額與持倉？`)) return
             onChange({ ...data, accounts: data.accounts.filter((a) => a.id !== current.id) })
             setView({ page: 'list' }, true)
           })
@@ -186,6 +186,46 @@ export function Accounts({ data, onChange, view, setView, onBack, onRefreshPrice
       )}
       {data.accounts.length > 0 && !showImport && <button className="link import-link mobile-only" onClick={() => setShowImport(true)}>從試算表或 CSV 匯入</button>}
     </>
+  )
+}
+
+// The account form, with an in-app confirmation before a delete. The confirmation state lives here,
+// so it closes with the page and does not reopen when the user comes back to this account.
+function AccountEditor({ account, onDelete, ...form }: ComponentProps<typeof AccountForm>) {
+  const [confirming, setConfirming] = useState(false)
+  return (
+    <>
+      <AccountForm {...form} account={account} onDelete={onDelete && (() => setConfirming(true))} />
+      {confirming && account && onDelete && <DeleteAccountDialog account={account} onConfirm={onDelete} onCancel={() => setConfirming(false)} />}
+    </>
+  )
+}
+
+// Same modal pattern as SaveReview: native <dialog>, Escape cancels, and focus starts on the safe choice.
+function DeleteAccountDialog({ account, onConfirm, onCancel }: { account: Account; onConfirm: () => void; onCancel: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    ref.current?.showModal()
+  }, [])
+  const balances = account.positions.filter((p) => p.type === 'cash').length
+  const holdings = account.positions.length - balances
+  const parts = [balances && `${balances} 個幣別餘額`, holdings && `${holdings} 檔持倉`].filter(Boolean).join('、')
+  return (
+    <dialog ref={ref} className="review confirm-delete" onCancel={(event) => { event.preventDefault(); onCancel() }} aria-labelledby="delete-account-title" aria-describedby="delete-account-detail">
+      <h3 id="delete-account-title">刪除帳戶「{account.name}」？</h3>
+      <div id="delete-account-detail">
+        <p className="delete-impact">
+          {account.positions.length
+            ? <>將一併移除 <strong>{account.positions.length}</strong> 筆餘額與持倉（{parts}）。</>
+            : '這個帳戶沒有餘額或持倉。'}
+        </p>
+        <p className="muted small">刪除後還要按「儲存變更」才會保存。</p>
+      </div>
+      <div className="row review-actions">
+        <button onClick={onCancel}>取消</button>
+        <button className="primary destructive" onClick={onConfirm}>確認刪除</button>
+      </div>
+    </dialog>
   )
 }
 

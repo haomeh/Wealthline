@@ -14,7 +14,7 @@ import { FileInput } from './FileInput'
  * `prepared`: what detection already read from each recognized file, so the import screens do not read it again.
  */
 export type ImportPlan = { card: File[]; bank: File[]; securities: File[]; password: string; notes: string[]; prepared: Map<File, PreparedStatement> }
-type Detected = { file: File; name: string; kind: StatementKind | 'unknown' | 'error'; bank?: string; reason?: string; choice: StatementKind | 'skip'; prepared?: PreparedStatement }
+type Detected = { file: File; name: string; kind: StatementKind | 'unknown' | 'error'; bank?: string; reason?: string; choice: StatementKind | 'skip'; prepared?: PreparedStatement; accountsImport?: boolean }
 
 const KIND_NAMES: Record<StatementKind, string> = { card: '信用卡帳單', bank: '銀行帳單', securities: '證券帳戶對帳單' }
 // Messages the reader and the format check own; anything else is not shown, as it may hold document text.
@@ -35,7 +35,7 @@ function planNote(d: Detected): string {
 
 // One import entry: each PDF's text layer decides card or bank, then the files go to that kind's import screen.
 // A file that is neither, or both, stays here as 無法辨識 until the user picks a kind or leaves it out.
-export function StatementImportEntry({ passwords, passwordScope, busy, onCancel, onContinue }: { passwords: StatementPassword[]; passwordScope?: string; busy: boolean; onCancel: () => void; onContinue: (plan: ImportPlan) => void }) {
+export function StatementImportEntry({ passwords, passwordScope, busy, onCancel, onContinue, onGoAccountsImport }: { passwords: StatementPassword[]; passwordScope?: string; busy: boolean; onCancel: () => void; onContinue: (plan: ImportPlan) => void; onGoAccountsImport?: () => void }) {
   const [files, setFiles] = useState<File[]>([]), [password, setPassword] = useState(''), [detecting, setDetecting] = useState(false)
   // `step`: what is being done to the current file, while a card statement is read on (OCR).
   const [progress, setProgress] = useState<{ processed: number; total: number; current: string; step?: string } | null>(null)
@@ -78,7 +78,7 @@ export function StatementImportEntry({ passwords, passwordScope, busy, onCancel,
               const type = csvImportType(decodeCsv(new Uint8Array(await file.arrayBuffer())))
               if (abort.signal.aborted) return
               found[index] = (type === 'position'
-                ? { file, name, kind: 'error', reason: '這是帳戶餘額與持倉 CSV，請到「帳戶」頁的「從試算表或 CSV 匯入」', choice: 'skip' }
+                ? { file, name, kind: 'error', reason: '這是帳戶餘額與持倉 CSV，請到「帳戶」頁的「從試算表或 CSV 匯入」', choice: 'skip', accountsImport: true }
                 : { file, name, kind: type, reason: 'CSV 檔', choice: type })
             } catch (error) {
               if (abort.signal.aborted) return
@@ -133,9 +133,10 @@ export function StatementImportEntry({ passwords, passwordScope, busy, onCancel,
       {notice && <p>{notice}</p>}
       <ul>{results.map((d, i) => <li key={i}>
         <span>{planNote(d)}</span>
-        {d.kind === 'unknown' && <label className="field"><span className="muted small">{d.name} 的類型</span><select aria-label={`${d.name} 的類型`} disabled={busy} value={d.choice} onChange={e => setResults(list => list && list.map((x, j) => j === i ? { ...x, choice: e.target.value as Detected['choice'] } : x))}><option value="skip">不匯入</option><option value="card">以信用卡帳單匯入</option><option value="bank">以銀行帳單匯入</option></select></label>}
+        {d.kind === 'unknown' && <label className="field"><span className="muted small">{d.name} 的類型</span><select aria-label={`${d.name} 的類型`} disabled={busy} value={d.choice} onChange={e => setResults(list => list && list.map((x, j) => j === i ? { ...x, choice: e.target.value as Detected['choice'] } : x))}><option value="skip">不匯入</option><option value="card">以信用卡帳單匯入</option><option value="bank">以銀行帳單匯入</option><option value="securities">以證券對帳單匯入</option></select></label>}
       </li>)}</ul>
       <div className="row">
+        {onGoAccountsImport && results.some(d => d.accountsImport) && <button type="button" disabled={busy} onClick={onGoAccountsImport}>前往帳戶匯入</button>}
         <button type="button" disabled={busy} onClick={() => { setResults(null); setSecret(''); setProgress(null) }}>重新選擇帳單</button>
         <button type="button" className="primary" disabled={busy || !next || !(next.card.length + next.bank.length + next.securities.length)} onClick={() => { if (next) { setSecret(''); onContinue(next) } }}>{next && next.card.length + next.bank.length + next.securities.length ? `繼續匯入${next.card.length ? ` · 信用卡 ${next.card.length} 份` : ''}${next.bank.length ? ` · 銀行 ${next.bank.length} 份` : ''}${next.securities.length ? ` · 證券 ${next.securities.length} 份` : ''}` : '沒有可匯入的檔案'}</button>
       </div>

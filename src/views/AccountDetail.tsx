@@ -6,6 +6,7 @@ import { localDate } from '../history'
 import {
   ACCOUNT_KINDS,
   BASE_CURRENCY,
+  COMMON_CURRENCIES,
   accountBaseValue,
   baseValue,
   cashCurrencies,
@@ -68,7 +69,7 @@ export function AccountDetail({ data, account: a, onChange, onEdit, onBack, onRe
   const balances = (
     <section className="panel">
       <h3>{a.kind === 'bank' ? '餘額' : '可用金額'}</h3>
-      {cash.length === 0 && <p className="muted">{a.kind === 'bank' ? '還沒有幣別。按「編輯帳戶」選擇這個帳戶持有的幣別。' : '還沒有記錄帳戶裡的現金。需要的話，按「編輯帳戶」加入幣別。'}</p>}
+      {cash.length === 0 && <p className="muted">{a.kind === 'bank' ? '還沒有幣別。選擇這個帳戶持有的幣別並填入餘額。' : '還沒有記錄帳戶裡的現金。需要的話，按「＋ 新增幣別」加入。'}</p>}
       {cash.map((p) => (
         <div className="balance" key={p.id}>
           <span className="ccy-badge">{p.currency}</span>
@@ -90,6 +91,7 @@ export function AccountDetail({ data, account: a, onChange, onEdit, onBack, onRe
         .map((p) => (
           <PositionHistory key={p.id} data={data} account={a} position={p} onClose={() => setOpen(null)} />
         ))}
+      <AddCurrency key={a.id} existing={cash.map((p) => p.currency)} startOpen={cash.length === 0 && a.kind === 'bank'} onAdd={(p) => setPositions([...a.positions, p])} />
     </section>
   )
 
@@ -303,6 +305,70 @@ function PriceCell({ position: p, onChange }: { position: Position; onChange: (p
         p.priceUpdatedAt && <span className="tag good">自動</span>
       )}
     </span>
+  )
+}
+
+// Adds one currency balance in place, so the user does not need the account form for it.
+// A bank account without any currency starts with the form open.
+function AddCurrency({ existing, startOpen, onAdd }: { existing: string[]; startOpen: boolean; onAdd: (p: Position) => void }) {
+  const [open, setOpen] = useState(startOpen)
+  const [currency, setCurrency] = useState('')
+  const [amount, setAmount] = useState('')
+  const options = COMMON_CURRENCIES.filter((c) => !existing.includes(c))
+  const code = currency.trim().toUpperCase()
+  const duplicate = existing.includes(code)
+  const quantity = amount.trim() ? Number(amount.replace(/,/g, '')) : 0
+  const valid = /^[A-Z]{3,5}$/.test(code) && !duplicate && Number.isFinite(quantity)
+
+  function close() {
+    setCurrency('')
+    setAmount('')
+    setOpen(false)
+  }
+
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    if (!valid) return
+    onAdd({ id: newId(), type: 'cash', currency: code, symbol: '', quantity, price: 1 })
+    close()
+  }
+
+  if (!open) {
+    return (
+      <button type="button" className="link add-currency-toggle" aria-expanded={false} onClick={() => setOpen(true)}>
+        ＋ 新增幣別
+      </button>
+    )
+  }
+  return (
+    <form className="add-currency" aria-label="新增幣別" onSubmit={submit}>
+      {options.length > 0 && (
+        <div className="choices" role="group" aria-label="常用幣別">
+          {options.map((c) => (
+            <button type="button" key={c} className={c === code ? 'chip on' : 'chip'} aria-pressed={c === code} onClick={() => setCurrency(c)}>
+              {c}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="row">
+        <input value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} placeholder="其他幣別，如 GBP" aria-label="幣別代碼" maxLength={5} size={12} />
+        <input value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="餘額（可留空）" aria-label="新幣別餘額" inputMode="decimal" size={12} />
+        <button type="submit" className="primary" disabled={!valid}>
+          ＋ 新增
+        </button>
+        <button type="button" onClick={close}>
+          取消
+        </button>
+      </div>
+      <p className={duplicate || !Number.isFinite(quantity) ? 'small hint error' : 'muted small hint'} aria-live="polite">
+        {duplicate
+          ? `已經有 ${code} 餘額，請直接修改上方的數字。`
+          : !Number.isFinite(quantity)
+            ? '餘額請填數字。'
+            : '選擇常用幣別或輸入 3–5 碼代碼；餘額留空時記為 0。'}
+      </p>
+    </form>
   )
 }
 

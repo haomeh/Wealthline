@@ -116,6 +116,44 @@ button.tag-btn {
   margin-top: 6px;
 }
 
+/* Inline "＋ 新增幣別" under the balances. */
+button.add-currency-toggle {
+  margin-top: 10px;
+  padding-left: 0;
+}
+
+.add-currency {
+  display: grid;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--hairline);
+}
+
+.add-currency .choices {
+  gap: 6px;
+}
+
+.add-currency .chip {
+  padding: 4px 12px;
+  font-size: 0.85rem;
+}
+
+.add-currency .row > input {
+  flex: 1 1 8rem;
+  min-width: 0;
+  max-width: 12rem;
+}
+
+.add-currency .hint {
+  margin: 0;
+}
+
+@media (max-width: 560px) {
+  .add-currency .row > input { max-width: none; }
+  .add-currency .chip { min-height: 40px; }
+}
+
 /* History */
 
 .stat {
@@ -403,6 +441,22 @@ dialog.review .notice {
 .review-actions {
   justify-content: flex-end;
   margin-top: 16px;
+}
+
+dialog.confirm-delete {
+  width: min(460px, calc(100vw - 32px));
+}
+
+dialog.confirm-delete .delete-impact {
+  margin: 12px 0 4px;
+}
+
+button.primary.destructive,
+button.primary.destructive:hover:not(:disabled) {
+  background: var(--critical);
+  border-color: var(--critical);
+  /* Same ink as the primary button: white on the light theme, dark on the brighter dark-theme red. */
+  color: var(--accent-ink);
 }
 
 details.daily summary {

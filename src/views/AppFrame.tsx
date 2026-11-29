@@ -12,7 +12,8 @@ import { StorageMeter } from './StorageMeter'
 
 export type SyncState = 'dirty' | 'busy' | 'error' | 'ok'
 
-const NavBadge = ({ count }: { count: number }) => count > 0 ? <span className="nav-badge" title={`${count} 筆銀行流水未分類`}>{count}</span> : null
+const NavBadge = ({ count, kind = '銀行流水' }: { count: number | null; kind?: '信用卡消費' | '銀行流水' }) => count === null ? <span className="nav-badge" title={`${kind}未分類筆數待載入`}>…</span> : count > 0 ? <span className="nav-badge" title={`${count} 筆${kind}未分類`}>{count}</span> : null
+const navLabel = (label: string, tab: Tab, card: number | null, bank: number) => tab === 'expenses' ? (card === null ? `${label}，信用卡消費未分類筆數待載入` : card > 0 ? `${label}，${card} 筆信用卡消費未分類` : undefined) : tab === 'bank-transactions' && bank > 0 ? `${label}，${bank} 筆銀行流水未分類` : undefined
 
 export function Avatar({ user }: { user: UserProfile | null }) {
   return user
@@ -84,11 +85,12 @@ export function SyncPill({ state, saving, local }: { state: SyncState; saving: b
   </span>
 }
 
-export function Sidebar({ tab, importEntry, importingStatements, unclassified, onTab, onImportEntry, dirty, busy, refreshing, saving, syncError, local, savedAt, user, onRequestSave, onDataPrivacy, dataMenu, menuFoot }: {
+export function Sidebar({ tab, importEntry, importingStatements, unclassified, unclassifiedCard, onTab, onImportEntry, dirty, busy, refreshing, saving, syncError, local, savedAt, user, onRequestSave, onDataPrivacy, dataMenu, menuFoot }: {
   tab: Tab
   importEntry: boolean
   importingStatements: boolean
   unclassified: number
+  unclassifiedCard: number | null
   onTab: (tab: Tab) => void
   onImportEntry: () => void
   dirty: boolean
@@ -118,9 +120,11 @@ export function Sidebar({ tab, importEntry, importingStatements, unclassified, o
               key={t}
               className={t === tab && !importEntry ? 'active' : ''}
               aria-current={t === tab && !importEntry ? 'page' : undefined}
+              aria-label={navLabel(TABS[t], t, unclassifiedCard, unclassified)}
               onClick={() => onTab(t)}
             >
               {TABS[t]}
+              {t === 'expenses' && <NavBadge count={unclassifiedCard} kind="信用卡消費" />}
               {t === 'bank-transactions' && <NavBadge count={unclassified} />}
             </button>
           ))}
@@ -169,9 +173,9 @@ export function Sidebar({ tab, importEntry, importingStatements, unclassified, o
 }
 
 // The phone's 收支 pages: 總覽, 信用卡 and 銀行流水 as one switch, and the import entry.
-export function CashflowTabs({ tab, importEntry, importingStatements, unclassified, onTab, onImportEntry }: { tab: Tab; importEntry: boolean; importingStatements: boolean; unclassified: number; onTab: (tab: Tab) => void; onImportEntry: () => void }) {
+export function CashflowTabs({ tab, importEntry, importingStatements, unclassified, unclassifiedCard, onTab, onImportEntry }: { tab: Tab; importEntry: boolean; importingStatements: boolean; unclassified: number; unclassifiedCard: number | null; onTab: (tab: Tab) => void; onImportEntry: () => void }) {
   return <div className="segmented cashflow-tabs mobile-only" role="group" aria-label="收支分頁">
-    {([['cashflow', '總覽'], ['expenses', '信用卡'], ['bank-transactions', '銀行流水']] as const).map(([t, label]) => <button key={t} className={t === tab && !importEntry ? 'on' : ''} aria-pressed={t === tab && !importEntry} onClick={() => onTab(t)}>{label}{t === 'bank-transactions' && <NavBadge count={unclassified} />}</button>)}
+    {([['cashflow', '總覽'], ['expenses', '信用卡'], ['bank-transactions', '銀行流水']] as const).map(([t, label]) => <button key={t} className={t === tab && !importEntry ? 'on' : ''} aria-pressed={t === tab && !importEntry} aria-label={navLabel(label, t, unclassifiedCard, unclassified)} onClick={() => onTab(t)}>{label}{t === 'expenses' && <NavBadge count={unclassifiedCard} kind="信用卡消費" />}{t === 'bank-transactions' && <NavBadge count={unclassified} />}</button>)}
     <button className={importEntry ? 'on' : ''} aria-pressed={importEntry} disabled={importingStatements} onClick={onImportEntry}>匯入</button>
   </div>
 }

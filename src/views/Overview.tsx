@@ -83,6 +83,7 @@ export function Overview({ data: loaded, onGoHistory, onGoRates, onGoLiabilities
   const index = Math.max(0, keys.includes(selected) ? keys.indexOf(selected) : points.length - 1)
   const point = points[index]
   const current = keys[index] === 'current'
+  const nodeKind = current ? '目前' : point.periodDerived ? '期間推算' : point.manual ? '補登快照' : '原始快照'
   const cashflowInput = { expenses: data.expenses, expenseRules: data.expenseCategoryRules, bankTransactions: data.bankTransactions, bankRules: data.bankCategoryRules, months: cashflowMonths }
   const cashflowPeriod = useCashflowPeriod(cashflowInput, now)
   const monthFlow = useTwdCashflow(cashflowInput, cashflowPeriod.endMonth, cashflowPeriod.period, cashflowPeriod.today)
@@ -169,13 +170,25 @@ export function Overview({ data: loaded, onGoHistory, onGoRates, onGoLiabilities
             </div>
           </div>
           <TrendChart dates={chartPoints.map(p => p.date)} series={seriesFor(mode, chartPoints, accountNames)} area={mode === 'total'} />
-          <details className="timeline-browse">
-            <summary>瀏覽過去的資產{!current && <span className="muted small">{point.date.replaceAll('-', '/')}</span>}</summary>
+          {/* The summary always names the node on screen, so a past date is visible even when the scrubber is closed. */}
+          <details className={current ? 'timeline-browse' : 'timeline-browse viewing-past'}>
+            <summary>
+              <span className="timeline-summary-title">
+                <ActionIcon name="calendar" />
+                <span>瀏覽過去的資產</span>
+                {points.length > 1 && <span className="timeline-count">{points.length} 個節點</span>}
+              </span>
+              <span className="timeline-node-badge">
+                <span className="record-sr-only">顯示中：</span>
+                {current ? '目前' : <>{point.date.replaceAll('-', '/')}<small>{nodeKind}</small></>}
+              </span>
+              <span className="timeline-chevron"><ActionIcon name="next" /></span>
+            </summary>
             <div className="timeline-controls">
               <div className="timeline-navigation">
                 <button className="timeline-arrow" aria-label="上一筆快照" title="上一筆快照" disabled={index === 0} onClick={() => setSelected(keys[index - 1])}><ActionIcon name="previous" /></button>
                 <div className="timeline-range">
-                  <div className="timeline-selection"><span>{current ? '目前' : point.periodDerived ? '期間推算' : point.manual ? '補登快照' : '原始快照'}</span><strong>{current ? '最新餘額' : point.date.replaceAll('-', '.')}</strong></div>
+                  <div className="timeline-selection"><span>{nodeKind}</span><strong>{current ? '最新餘額' : point.date.replaceAll('-', '.')}</strong></div>
                   <input type="range" aria-label="資產快照時間線" aria-valuetext={current ? '目前資產' : point.date} min={0} max={points.length - 1} step={1} value={index} disabled={points.length < 2} style={{ '--timeline-progress': `${points.length > 1 ? index / (points.length - 1) * 100 : 100}%` } as CSSProperties} onChange={e => setSelected(keys[Number(e.target.value)])} />
                   <div className="timeline-endpoints" aria-hidden="true"><span>{points[0].date.replaceAll('-', '/')}</span><span>{points.length} 個節點</span><span>目前</span></div>
                 </div>

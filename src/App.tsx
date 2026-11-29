@@ -23,6 +23,8 @@ import { ledgerPart } from './dataParts'
 import { applyFetchedRates, emptyData, missingRates, parseWealthData, ratesStale, usedCurrencies, type WealthData } from './model'
 import { finishSave } from './saveState'
 import { classifyBankTransaction } from './bankTransactions'
+import { expenseCategory } from './expenses'
+import type { StatementKind } from './statementKind'
 import { clearLocal, downloadDataFile, hasLocalData, loadLocal, opensLocal, readDataFile, readLocalPreview, replaceLocal, saveLocal, setLocalActive, storageEstimate, LocalConflictError, type LocalFile, type LocalPreview } from './localStore'
 import { localDate, pendingChanges, pendingLiabilityChanges, recordSave, revertChange, revertLiabilityChange } from './history'
 import { applyQuotes, fetchHoldingQuotes } from './quotes'
@@ -635,11 +637,20 @@ export default function App() {
   const { groupLoad, resetGroups, loadGroup, missing, archive, ledgerReadiness, ledgerMonths, ledger, bankShown, ledgerWanted, loadEarlier, waiting } =
     usePartGroups({ driveState, localMode, sessionVersion, saved, setData, measureStored, validToken }, data, local, route, summaryVersion)
   const { importPlan, goImport, openImportFrom, cancelEntry, startPlan, finishPlan, importingStatements, goTab, importEntry, openImportEntry } = useImportPlan(route)
+  const [importedKinds, setImportedKinds] = useState<StatementKind[]>([])
+  const imported = (kind: StatementKind, message: string) => {
+    setImportedKinds(kinds => kinds.includes(kind) ? kinds : [...kinds, kind])
+    finishPlan(kind, message)
+  }
 
   // Bank rows still to classify, for the sidebar badge: from the rows, or with the stored monthly totals for parts not loaded.
   const bankRows = data?.bankTransactions, bankRules = data?.bankCategoryRules
   const pendingRows = useMemo(() => (bankRows ?? []).filter((t) => classifyBankTransaction(t, bankRules ?? []).kind === 'pending').length, [bankRows, bankRules])
   const unclassified = !data ? 0 : ledgerMonths ? ledgerMonths.reduce((n, m) => n + m.totals.pending.count, 0) : pendingRows
+  // Stored cashflow categories combine card and bank expenses; count only actual card records.
+  const cardRows = data?.expenses, cardRules = data?.expenseCategoryRules
+  const ledgerMissing = missing('ledger')
+  const unclassifiedCard = useMemo(() => ledgerMissing ? null : (cardRows ?? []).filter(row => expenseCategory(row, cardRules ?? []) === '未分類').length, [ledgerMissing, cardRows, cardRules])
   const savedAt = saved.current?.updatedAt ? savedLabel(saved.current.updatedAt) : ''
 
   const go = (r: Route, replace = false) => navigate(routePath(r), { replace })
@@ -682,7 +693,7 @@ export default function App() {
 
   return (
     <div className="app-enter shell">
-      <Sidebar tab={tab} importEntry={importEntry} importingStatements={importingStatements} unclassified={unclassified} onTab={goTab} onImportEntry={openImportEntry}
+      <Sidebar tab={tab} importEntry={importEntry} importingStatements={importingStatements} unclassified={unclassified} unclassifiedCard={unclassifiedCard} onTab={goTab} onImportEntry={openImportEntry}
         dirty={dirty} busy={busy} refreshing={refreshing} saving={saving} syncError={status.kind === 'error'} local={local} savedAt={savedAt} user={user}
         onRequestSave={requestSave} onDataPrivacy={openDataPrivacy} dataMenu={dataMenu} menuFoot={menuFoot} />
 
@@ -737,7 +748,7 @@ export default function App() {
         {data && !local && driveState.current?.skipped && <div className="banner warn" role="status"><p>{skippedNotice(driveState.current.skipped)}</p></div>}
         {(tab === 'overview' || tab === 'cashflow' || tab === 'expenses' || tab === 'bank-transactions') && <StorageNotice bytes={storedBytes} browser={local ? browserStorage : undefined} />}
 
-        {data && (tab === 'cashflow' || tab === 'expenses' || tab === 'bank-transactions') && <CashflowTabs tab={tab} importEntry={importEntry} importingStatements={importingStatements} unclassified={unclassified} onTab={goTab} onImportEntry={openImportEntry} />}
+        {data && (tab === 'cashflow' || tab === 'expenses' || tab === 'bank-transactions') && <CashflowTabs tab={tab} importEntry={importEntry} importingStatements={importingStatements} unclassified={unclassified} unclassifiedCard={unclassifiedCard} onTab={goTab} onImportEntry={openImportEntry} />}
         {data && tab === 'more' && <More
           who={<>{avatar}<div><strong>{user ? user.name : '本機模式'}</strong><span className="muted small">{user ? user.email : '資料只存在這個瀏覽器'}</span></div>{syncPill}</>}
           links={[
@@ -772,15 +783,16 @@ export default function App() {
         {/* The cashflow page shows the stored totals while the records load; a failed load still needs its 重試. */}
         {data && tab === 'cashflow' && missing('ledger') && groupLoad.ledger && groupLoad.ledger !== 'loading' && waiting('ledger')}
         {data && route.tab === 'cashflow' && route.importing && !importPlan && <StatementImportEntry passwords={data.statementPasswords ?? []} passwordScope={passwordScope} busy={busy}
-          onCancel={cancelEntry} onContinue={startPlan} />}
+          onCancel={cancelEntry} onContinue={plan => { setImportedKinds([]); startPlan(plan) }} onGoAccountsImport={() => go({ tab: 'accounts', page: 'list', importing: true })} />}
         {data && route.tab === 'cashflow' && route.importing && importPlan && (missing('ledger') ? (!groupLoad.ledger || groupLoad.ledger === 'loading') && waiting('ledger') : <StatementImportBatch
-          plan={importPlan} dirty={dirty} onClose={() => go({ tab: 'cashflow' }, true)}
+          plan={importPlan} dirty={dirty} busy={busy} importedKinds={importedKinds} onClose={destination => go(destination === 'accounts' ? { tab: 'accounts', page: 'list' } : { tab: 'cashflow' }, true)}
+          onRequestSave={requestSave} pendingCard={unclassifiedCard ?? 0} pendingBank={unclassified} onClassify={kind => go({ tab: kind === 'card' ? 'expenses' : 'bank-transactions' })}
           card={<Expenses key="batch-card" passwordScope={passwordScope} data={data} onChange={update} busy={busy} importing queued={{ files: importPlan.card, password: importPlan.password, prepared: importPlan.prepared }}
-            onImporting={(open) => { if (!open) finishPlan('card', '已取消，未匯入信用卡帳單。') }} onImported={(done) => { finishPlan('card', done); return true }} />}
+            onImporting={(open) => { if (!open) finishPlan('card', '已取消，未匯入信用卡帳單。') }} onImported={(done) => { imported('card', done); return true }} />}
           bank={<BankTransactions key="batch-bank" passwordScope={passwordScope} data={data} onChange={update} busy={busy} importing queued={{ files: importPlan.bank, password: importPlan.password, prepared: importPlan.prepared }}
             historyReady={!missing('history')} historyStatus={groupLoad.history} onLoadHistory={() => void loadGroup('history')}
-            onImporting={(open) => { if (!open) finishPlan('bank', '已取消，未匯入銀行對帳單。') }} onImported={(done) => { finishPlan('bank', done); return true }} />}
-          securities={<SecuritiesImport key="batch-securities" files={importPlan.securities} prepared={importPlan.prepared} data={data} busy={busy} onChange={update}
+            onImporting={(open) => { if (!open) finishPlan('bank', '已取消，未匯入銀行對帳單。') }} onImported={(done) => { imported('bank', done); return true }} />}
+          securities={<SecuritiesImport key="batch-securities" files={importPlan.securities} prepared={importPlan.prepared} data={data} busy={busy} onChange={next => { setImportedKinds(kinds => kinds.includes('securities') ? kinds : [...kinds, 'securities']); update(next) }}
             onImported={(done) => finishPlan('securities', done)} onCancel={() => finishPlan('securities', '已取消，未匯入證券帳戶。')} />} />)}
         {data && route.tab === 'cashflow' && !route.importing && (
           <Cashflow

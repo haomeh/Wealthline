@@ -362,7 +362,7 @@ test('the bank page shows the last three months first and loads an earlier quart
   assert.equal(startsWith('載入更早的流水'), undefined, 'no load button')
   assert.equal(button('全部載入'), undefined)
   // The sidebar badge counts the quarters not loaded from the summary.
-  assert.equal(document.querySelector('.nav-badge')?.textContent, '4')
+  assert.equal(document.querySelector('.sidebar [title*="銀行流水未分類"]')?.textContent, '4')
   // Reaching the end twice before the load ends reads the next quarter once, and no further.
   const half = partOf(monthsAgo(6))
   for (let i = 0; !main().includes('Row half'); i++) {
