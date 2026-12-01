@@ -167,7 +167,29 @@ test('Accounts marks each account last updated date and highlights stale or unre
   const data = {
     ...model.emptyData(),
     accounts: [freshBank, staleBank, unrecorded],
-    history: { changes: [change('fresh', ago(2)), change('stale', ago(45))], snapshots: [] },
+    history: {
+      changes: [
+        change('fresh', ago(2)),
+        change('stale', ago(45)),
+        // No-op change entry (same quantity and price) must not count as an update.
+        {
+          at: new Date().toISOString(), accountId: 'stale', account: 'stale', type: 'cash', symbol: 'TWD', currency: 'TWD',
+          before: { quantity: 500, price: 1 }, after: { quantity: 500, price: 1 },
+        },
+      ],
+      // Today's snapshot (e.g. from an FX rate refresh) must not mark unrecorded or stale accounts as updated today.
+      snapshots: [{
+        date: new Date().toISOString().slice(0, 10),
+        at: new Date().toISOString(),
+        total: 1700,
+        accounts: [
+          { id: 'fresh', name: 'Fresh Bank', value: 1000 },
+          { id: 'stale', name: 'Stale Bank', value: 500 },
+          { id: 'none', name: 'New Bank', value: 200 },
+        ],
+        categories: { 現金與外幣活存: 1700 },
+      }],
+    },
   }
   await mount(createElement(Accounts, {
     data, onChange() {}, view: { page: 'list' }, setView() {}, onBack() {}, onRefreshPrices: async () => {}, priceError: '',

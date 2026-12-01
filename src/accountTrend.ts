@@ -1,4 +1,4 @@
-import { localDate, type Snapshot } from './history'
+import { localDate, type Change, type Snapshot } from './history'
 import { accountBaseValue, type Account, type WealthData } from './model'
 
 // An account's value over the saved daily snapshots, and how it moved over the last days.
@@ -35,23 +35,21 @@ export function accountChange(data: WealthData, account: Account, now: string, d
 
 const valueIn = (s: Snapshot, id: string) => s.accounts.find((a) => a.id === id)?.value
 
-/** Latest local YYYY-MM-DD this account had a saved change, added position, or snapshot. */
+const hasNumericChange = (c: Change) =>
+  !c.before || !c.after || c.before.quantity !== c.after.quantity || c.before.price !== c.after.price
+
+/** Latest local YYYY-MM-DD this account had an actual balance/holding numeric change (or added position). */
 export function accountLastUpdated(data: WealthData, account: Account): string | null {
   let latest = ''
   const pick = (d?: string) => {
     if (d && d > latest) latest = d
   }
   for (const c of data.history.changes) {
-    if (c.accountId === account.id && c.at) pick(localDate(c.at))
+    if (c.accountId === account.id && c.at && hasNumericChange(c)) pick(localDate(c.at))
   }
   if (!latest) {
     for (const p of account.positions) {
       if (p.addedAt) pick(localDate(p.addedAt))
-    }
-  }
-  if (!latest) {
-    for (const s of data.history.snapshots) {
-      if (s.accounts.some((a) => a.id === account.id)) pick(s.date)
     }
   }
   return latest || null
