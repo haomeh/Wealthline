@@ -4,7 +4,7 @@ import { createServer } from 'vite'
 import { JSDOM } from 'jsdom'
 import { act, createElement } from 'react'
 
-let server, dom, root, createRoot, Accounts, AccountDetail, Overview, model
+let server, dom, root, createRoot, Accounts, AccountDetail, Overview, Sparkline, TrendChart, model
 const originalFetch = globalThis.fetch
 before(async () => {
   dom = new JSDOM('<div id="root"></div>', { url: 'https://wealthline.test/' })
@@ -19,6 +19,8 @@ before(async () => {
   ;({ Accounts } = await server.ssrLoadModule('/src/views/Accounts.tsx'))
   ;({ AccountDetail } = await server.ssrLoadModule('/src/views/AccountDetail.tsx'))
   ;({ Overview } = await server.ssrLoadModule('/src/views/Overview.tsx'))
+  ;({ Sparkline } = await server.ssrLoadModule('/src/views/Sparkline.tsx'))
+  ;({ TrendChart } = await server.ssrLoadModule('/src/views/TrendChart.tsx'))
   model = await server.ssrLoadModule('/src/model.ts')
 })
 afterEach(async () => { if (root) await act(() => root.unmount()); root = null; delete globalThis.confirm })
@@ -151,4 +153,84 @@ test('the overview timeline summary shows the node count and which node is on sc
   })
   assert.ok(document.querySelector('.timeline-browse').classList.contains('viewing-past'))
   assert.equal(summary().querySelector('.timeline-node-badge').textContent, `顯示中：${iso(ago(40)).replaceAll('-', '/')}原始快照`)
+})
+
+test('Accounts marks each account last updated date and highlights stale or unrecorded accounts', async () => {
+  const ago = (days) => { const d = new Date(); d.setDate(d.getDate() - days); return d }
+  const freshBank = { id: 'fresh', name: 'Fresh Bank', kind: 'bank', category: '現金與外幣活存', country: 'TW', positions: [cash('c1', 'TWD', 1000)] }
+  const staleBank = { id: 'stale', name: 'Stale Bank', kind: 'bank', category: '現金與外幣活存', country: 'TW', positions: [cash('c2', 'TWD', 500)] }
+  const unrecorded = { id: 'none', name: 'New Bank', kind: 'bank', category: '現金與外幣活存', country: 'TW', positions: [cash('c3', 'TWD', 200)] }
+  const change = (accountId, at) => ({
+    at: at.toISOString(), accountId, account: accountId, type: 'cash', symbol: 'TWD', currency: 'TWD',
+    before: null, after: { quantity: 100, price: 1 },
+  })
+  const data = {
+    ...model.emptyData(),
+    accounts: [freshBank, staleBank, unrecorded],
+    history: { changes: [change('fresh', ago(2)), change('stale', ago(45))], snapshots: [] },
+  }
+  await mount(createElement(Accounts, {
+    data, onChange() {}, view: { page: 'list' }, setView() {}, onBack() {}, onRefreshPrices: async () => {}, priceError: '',
+  }))
+  const rows = [...document.querySelectorAll('button.account-row')]
+  const rowOf = (name) => rows.find((r) => r.querySelector('.name')?.textContent === name)
+  const freshUpd = rowOf('Fresh Bank').querySelector('.updated')
+  const staleUpd = rowOf('Stale Bank').querySelector('.updated')
+  const noneUpd = rowOf('New Bank').querySelector('.updated')
+  assert.equal(freshUpd.textContent, '2 天前')
+  assert.ok(!freshUpd.classList.contains('stale'))
+  assert.ok(staleUpd.classList.contains('stale'))
+  assert.equal(noneUpd.textContent, '尚未紀錄')
+  assert.ok(noneUpd.classList.contains('stale'))
+})
+
+test('Sparkline shows date, value, and delta from previous point on pointer interaction', async () => {
+  const points = [
+    { date: '2026-11-01', value: 100000 },
+    { date: '2026-11-15', value: 125000 },
+    { date: '2026-11-30', value: 120000 },
+  ]
+  await mount(createElement(Sparkline, { points, currency: 'NT$', label: '測試曲線' }))
+  const svg = document.querySelector('svg.sparkline')
+  assert.ok(svg)
+  svg.getBoundingClientRect = () => ({ left: 0, width: 200, top: 0, height: 100, right: 200, bottom: 100 })
+  assert.match(document.querySelector('.sparkline-readout').textContent, /點選或滑動曲線查看各日變化/)
+
+  const fire = (type, clientX, pointerType = 'mouse') => act(async () => {
+    const ev = new dom.window.MouseEvent(type, { bubbles: true, clientX })
+    Object.defineProperty(ev, 'pointerType', { value: pointerType })
+    svg.dispatchEvent(ev)
+  })
+  await fire('pointerdown', 100, 'touch')
+  assert.match(document.querySelector('.sparkline-readout').textContent, /2026\/11\/15.*NT\$ 125,000.*較前筆 \+NT\$ 25,000 \(\+25\.0%\)/)
+  // Lifting a touch finger keeps the inspected point visible.
+  await fire('pointerout', 100, 'touch')
+  assert.match(document.querySelector('.sparkline-readout').textContent, /2026\/11\/15/)
+  // Mouse leave clears it.
+  await fire('pointerout', 100, 'mouse')
+  assert.match(document.querySelector('.sparkline-readout').textContent, /點選或滑動曲線查看各日變化/)
+})
+
+test('TrendChart activates tooltip on touch pointerdown and keeps it on touch pointerleave', async () => {
+  globalThis.ResizeObserver = class {
+    constructor(cb) { this.cb = cb }
+    observe() { this.cb([{ contentRect: { width: 400 } }]) }
+    disconnect() {}
+  }
+  await mount(createElement(TrendChart, {
+    dates: ['2026-11-01', '2026-11-15'],
+    series: [{ key: 'total', label: '總資產', color: '#2b6cb0', values: [1000, 1500] }],
+  }))
+  const hit = document.querySelector('.trend svg rect[fill="transparent"]')
+  assert.ok(hit)
+  hit.getBoundingClientRect = () => ({ left: 50, width: 344, top: 0, height: 260, right: 394, bottom: 260 })
+  const fire = (type, clientX, pointerType) => act(async () => {
+    const ev = new dom.window.MouseEvent(type, { bubbles: true, clientX })
+    Object.defineProperty(ev, 'pointerType', { value: pointerType })
+    hit.dispatchEvent(ev)
+  })
+  await fire('pointerdown', 390, 'touch')
+  assert.match(document.querySelector('.trend-tip')?.textContent ?? '', /2026\/11\/15/)
+  await fire('pointerout', 390, 'touch')
+  assert.match(document.querySelector('.trend-tip')?.textContent ?? '', /2026\/11\/15/)
 })

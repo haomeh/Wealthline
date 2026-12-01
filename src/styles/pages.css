@@ -72,9 +72,16 @@
 .account-value .tile-stat { flex: none; gap: 2px; }
 .account-value .figure { font-size: 40px; line-height: 1.15; }
 .account-value small.change { font-size: 13px; font-weight: 700; }
-.sparkline { flex: 1; min-width: 0; height: 100px; }
+.sparkline-wrap { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.sparkline { width: 100%; height: 100px; display: block; touch-action: pan-y; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.sparkline-wrap.interactive .sparkline { cursor: crosshair; }
 .sparkline-area { fill: var(--accent); fill-opacity: 0.14; }
 .sparkline-line { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linejoin: round; }
+.sparkline-crosshair { stroke: var(--ink-2); stroke-width: 1; stroke-dasharray: 3 3; }
+.sparkline-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+.sparkline-readout { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; font-size: 12px; min-height: 18px; }
+.sparkline-readout .change.up { color: var(--good); font-weight: 600; }
+.sparkline-readout .change.down { color: var(--critical); font-weight: 600; }
 .account-facts dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0 0 10px; font-size: 13px; }
 .account-facts dt { color: var(--ink-2); }
 .account-facts dd { margin: 0; }
@@ -91,7 +98,8 @@
   .detail-main > .panel:last-child { margin-bottom: 0; }
   .account-value { flex-direction: column; align-items: stretch; gap: 8px; }
   .account-value .figure { font-size: 32px; }
-  .sparkline { flex: none; height: 80px; }
+  .sparkline-wrap { flex: none; }
+  .sparkline { height: 80px; }
 }
 .tiles > .cashflow-categories-tile { min-width: 0; }
 @media (max-width: 899px) { .tiles > .cashflow-categories-tile { grid-column: 1 / -1; } }

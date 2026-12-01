@@ -148,9 +148,12 @@ export function TrendChart({ dates, series, area = false, label = '資產走勢�
             width={innerW + 20}
             height={HEIGHT}
             fill="transparent"
-            onPointerMove={e=>setHover(nearest(e))}
-            onClick={e=>onSelect?.(dates[nearest(e)])}
-            onPointerLeave={() => setHover(null)}
+            onPointerDown={e => setHover(nearest(e))}
+            onPointerMove={e => setHover(nearest(e))}
+            onClick={e => onSelect?.(dates[nearest(e)])}
+            onPointerLeave={e => {
+              if (e.pointerType !== 'touch') setHover(null)
+            }}
           />
         </svg>
       )}

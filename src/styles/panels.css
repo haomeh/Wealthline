@@ -417,7 +417,7 @@
 
 .account-row {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) 70px minmax(0, 1.1fr) minmax(0, 1.2fr) 120px 64px 72px;
+  grid-template-columns: minmax(0, 1.9fr) 64px minmax(0, 1fr) minmax(0, 1.1fr) 86px 112px 60px 68px;
   gap: 12px;
   align-items: center;
   width: 100%;
@@ -457,10 +457,24 @@ button.account-row:hover:not(:disabled) .name {
 
 .account-row .name,
 .account-row .category,
-.account-row .holdings-summary {
+.account-row .holdings-summary,
+.account-row .updated {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.account-row .updated {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.account-row .updated.stale {
+  justify-self: start;
+  background: var(--warn-wash);
+  color: var(--ink);
+  border-radius: 5px;
+  padding: 2px 6px;
 }
 
 .account-row .value {
@@ -511,6 +525,7 @@ button.account-row:hover:not(:disabled) .name {
 
   .account-row .country,
   .account-row .category,
+  .account-row .updated,
   .account-row .share {
     display: none;
   }

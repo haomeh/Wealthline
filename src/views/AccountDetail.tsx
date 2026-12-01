@@ -23,7 +23,7 @@ import { NumberInput } from './NumberInput'
 import { PositionHistory } from './PositionHistory'
 import { QuantityEditor } from './QuantityHistory'
 import { Sparkline } from './Sparkline'
-import { accountChange, accountSeries } from '../accountTrend'
+import { accountChange, accountLastUpdated, accountSeries } from '../accountTrend'
 import { useCalendarNow } from '../useCalendarNow'
 
 interface Props {
@@ -57,6 +57,7 @@ export function AccountDetail({ data, account: a, onChange, onEdit, onBack, onRe
   const value = accountBaseValue(data, a)
   const series = accountSeries(data, a, now)
   const change = accountChange(data, a, now)
+  const lastUpdated = accountLastUpdated(data, a)
   const changes = data.history.changes.filter((c) => c.accountId === a.id)
   // Quantity added since the last save; null when unchanged. A holding added since then counts in full.
   const unsaved = (p: Position) => {
@@ -117,8 +118,9 @@ export function AccountDetail({ data, account: a, onChange, onEdit, onBack, onRe
                 {change > 0.0005 ? '↑' : change < -0.0005 ? '↓' : ''} {Math.abs(change * 100).toFixed(1)}% · 30 天
               </small>}
               {quoted && <small className="muted mobile-only">報價 {quoteTime(quoted)}</small>}
+              <small className="muted">{lastUpdated ? `最後更新 ${lastUpdated.replaceAll('-', '/')}` : '尚未有歷史更新紀錄'}</small>
             </div>
-            <Sparkline values={series.map((p) => p.value)} label={`${a.name} 每日價值，${series[0].date} 到今天`} />
+            <Sparkline points={series} currency={BASE_CURRENCY} label={`${a.name} 每日價值，${series[0].date} 到今天`} />
           </section>
 
           {(a.kind === 'investment' || holdings.length > 0) && (

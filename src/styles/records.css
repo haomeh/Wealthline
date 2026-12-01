@@ -201,11 +201,22 @@ button.add-currency-toggle {
 .trend {
   position: relative;
   touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .trend svg {
   display: block;
   overflow: visible;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.trend text {
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .trend .grid {

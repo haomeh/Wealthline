@@ -4,7 +4,7 @@ import { importPositionCsv, importSheet, type ImportResult } from '../importShee
 import { CSV_MAX_BYTES, CsvError, csvErrorText, decodeCsv, hasCsvHeader } from '../csvImport'
 import { REPO_URL } from '../site'
 import { ACCOUNT_KINDS, accountBaseValue, breakdown, cashCurrencies, type Account, type AccountKind, type Position, type Slice, type WealthData } from '../model'
-import { accountChange } from '../accountTrend'
+import { accountChange, accountLastUpdated, daysSince } from '../accountTrend'
 import { createStatementAssets, missingStatementAssets } from '../bankStatementAssets'
 import { displaySymbol } from '../quotes'
 import { useCalendarNow } from '../useCalendarNow'
@@ -103,7 +103,10 @@ export function Accounts({ data, onChange, view, setView, onBack, onRefreshPrice
   const total = data.accounts.reduce((sum, a) => sum + accountBaseValue(data, a), 0)
   const byKind = (kind: AccountKind) => data.accounts
     .filter((a) => a.kind === kind)
-    .map((a) => ({ a, value: accountBaseValue(data, a), change: accountChange(data, a, now) }))
+    .map((a) => {
+      const updated = accountLastUpdated(data, a)
+      return { a, value: accountBaseValue(data, a), change: accountChange(data, a, now), updated }
+    })
     .sort((x, y) => y.value - x.value)
   const kinds = (['investment', 'bank'] as AccountKind[]).map((kind) => ({ kind, list: byKind(kind) }))
   const countries = breakdown(data, (a) => a.country)
@@ -149,17 +152,20 @@ export function Accounts({ data, onChange, view, setView, onBack, onRefreshPrice
         <section key={kind} className={`panel account-table ${filter !== 'all' && filter !== kind ? 'filtered-out' : ''}`} data-kind={kind} aria-label={ACCOUNT_KINDS[kind]}>
           <div className="account-group-head mobile-only"><span>{ACCOUNT_KINDS[kind]}</span><span className="num-serif">NT$ {fmt(list.reduce((n, x) => n + x.value, 0), 0)}</span></div>
           <div className="account-row head" aria-hidden>
-            <span>{ACCOUNT_KINDS[kind]}</span><span>國家</span><span>類別</span><span>{kind === 'bank' ? '幣別' : '內容'}</span><span className="num">台幣價值</span><span className="num">占比</span><span className="num">30 天</span>
+            <span>{ACCOUNT_KINDS[kind]}</span><span>國家</span><span>類別</span><span>{kind === 'bank' ? '幣別' : '內容'}</span><span>更新</span><span className="num">台幣價值</span><span className="num">占比</span><span className="num">30 天</span>
           </div>
           <ul className="account-list">
-            {list.map(({ a, value, change }) => (
+            {list.map(({ a, value, change, updated }) => {
+              const upd = updatedInfo(updated, now)
+              return (
               <li key={a.id}>
                 <button className="account-row" onClick={() => setView({ page: 'detail', id: a.id })}>
                   <strong className="name">{a.name}</strong>
                   <span className={a.country ? 'country' : 'country muted'}>{a.country || '未設定'}</span>
                   <span className="category muted">{a.category}</span>
                   <span className="holdings-summary muted">{contentOf(data, a)}</span>
-                  <span className="sub muted mobile-only">{subtitleOf(data, a)}</span>
+                  <span className={`updated ${upd.stale ? 'stale' : 'muted'}`} title={updated ? `最後更新：${updated}` : '尚無更新紀錄'}>{upd.text}</span>
+                  <span className="sub muted mobile-only">{subtitleOf(data, a, upd)}</span>
                   <span className="num value num-serif">{fmt(value, 0)}</span>
                   <span className="num share muted">{total ? `${(value / total * 100).toFixed(1)}%` : ''}</span>
                   <span className={`num change ${change === null ? 'muted' : change > 0.0005 ? 'up' : change < -0.0005 ? 'down' : 'muted'}`} title="與 30 天前的每日紀錄比較">
@@ -167,7 +173,8 @@ export function Accounts({ data, onChange, view, setView, onBack, onRefreshPrice
                   </span>
                 </button>
               </li>
-            ))}
+              )
+            })}
           </ul>
         </section>
       ))}
@@ -229,14 +236,24 @@ function DeleteAccountDialog({ account, onConfirm, onCancel }: { account: Accoun
   )
 }
 
+function updatedInfo(date: string | null, now: string): { text: string; stale: boolean } {
+  if (!date) return { text: '尚未紀錄', stale: true }
+  const days = daysSince(date, now)
+  if (days <= 0) return { text: '今天', stale: false }
+  if (days === 1) return { text: '昨天', stale: false }
+  if (days <= 30) return { text: `${days} 天前`, stale: false }
+  return { text: date.replaceAll('-', '/'), stale: true }
+}
+
 // The phone row's second line: where the account is and what it holds, in a few words.
-function subtitleOf(data: WealthData, a: Account) {
+function subtitleOf(data: WealthData, a: Account, upd: { text: string; stale: boolean }) {
   const symbols = a.positions.filter((p) => p.type === 'holding').map((p) => displaySymbol(p.symbol))
   const cash = cashCurrencies(a)
   const holdings = symbols.length > 2 ? `${symbols.length} 個標的` : symbols.join('、')
   const money = cash.length > 2 ? `${cash.length} 種幣別` : cash.join('、')
   const parts = symbols.length ? [a.country || a.category, holdings, money && `現金 ${money}`] : [a.country, money || a.category]
   if (cash.some((c) => data.fxManual.includes(c))) parts.push('匯率手動')
+  parts.push(`更新 ${upd.text}`)
   return parts.filter(Boolean).join(' · ')
 }
 

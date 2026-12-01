@@ -34,3 +34,31 @@ export function accountChange(data: WealthData, account: Account, now: string, d
 }
 
 const valueIn = (s: Snapshot, id: string) => s.accounts.find((a) => a.id === id)?.value
+
+/** Latest local YYYY-MM-DD this account had a saved change, added position, or snapshot. */
+export function accountLastUpdated(data: WealthData, account: Account): string | null {
+  let latest = ''
+  const pick = (d?: string) => {
+    if (d && d > latest) latest = d
+  }
+  for (const c of data.history.changes) {
+    if (c.accountId === account.id && c.at) pick(localDate(c.at))
+  }
+  if (!latest) {
+    for (const p of account.positions) {
+      if (p.addedAt) pick(localDate(p.addedAt))
+    }
+  }
+  if (!latest) {
+    for (const s of data.history.snapshots) {
+      if (s.accounts.some((a) => a.id === account.id)) pick(s.date)
+    }
+  }
+  return latest || null
+}
+
+/** Whole calendar days between `date` (YYYY-MM-DD) and `now` (ISO timestamp). */
+export function daysSince(date: string, now: string): number {
+  const today = localDate(now)
+  return Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${date}T00:00:00Z`)) / 86_400_000)
+}
