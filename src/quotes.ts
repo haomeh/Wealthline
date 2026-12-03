@@ -11,6 +11,8 @@ export interface Quote {
 }
 
 const CRYPTO = new Set(['BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA', 'DOGE', 'USDT', 'USDC', 'TRX', 'DOT', 'AVAX', 'LINK', 'TON', 'MATIC'])
+// Common London-listed UCITS ETFs traded on IBKR that require `.L` on Yahoo Finance even in US/GLOBAL accounts.
+const LSE_ETFS = new Set(['IB01', 'IBTA', 'VWRA', 'VWRD', 'VUSD', 'VUSA', 'VUAA', 'CSPX', 'IWDA', 'SWDA', 'EIMI', 'ISAC', 'AGGU', 'IGLO', 'SGLN', 'EQQQ', 'CNDX', 'IUIT', 'WSML', 'VFEA', 'VAGP', 'VDST'])
 
 // Candidate exchange symbols to try in order.
 export function candidates(input: string, country: string, isCryptoAccount: boolean): string[] {
@@ -27,6 +29,8 @@ export function candidates(input: string, country: string, isCryptoAccount: bool
   }
   if (country === 'SG') return [`${s}.SI`, s]
   if (country === 'HK') return [`${s}.HK`, s]
+  if (country === 'UK' || country === 'GB' || LSE_ETFS.has(s)) return [`${s}.L`, s]
+  if (country === 'GLOBAL') return [s, `${s}.L`]
   return [s]
 }
 
@@ -39,7 +43,7 @@ export async function lookupQuote(input: string, country: string, isCryptoAccoun
 }
 
 // Shown without the exchange suffix, the way the user typed it.
-export const displaySymbol = (s: string) => s.replace(/\.(TW|TWO|SI|HK|T)$/, '').replace(/-USD$/, '')
+export const displaySymbol = (s: string) => s.replace(/\.(TW|TWO|SI|HK|T|L)$/, '').replace(/-USD$/, '')
 
 // Fetches current prices for every holding that is not priced by hand.
 export async function fetchHoldingQuotes(data: WealthData): Promise<{ quotes: Map<string, Quote>; failed: string[] }> {

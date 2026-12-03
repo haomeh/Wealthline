@@ -173,9 +173,15 @@ test('every figure the statement states about itself is checked: trades, cash, e
 })
 
 test('Hong Kong numeric codes are looked up with four digits below 10000', async () => {
-  const { candidates } = await server.ssrLoadModule('/src/quotes.ts')
+  const { candidates, displaySymbol } = await server.ssrLoadModule('/src/quotes.ts')
   assert.deepEqual(candidates('00700', 'HK', false), ['0700.HK'])
   assert.deepEqual(candidates('700', 'HK', false), ['0700.HK'])
   assert.deepEqual(candidates('80700', 'HK', false), ['80700.HK'])
   assert.deepEqual(candidates('2330', 'TW', false), ['2330.TW', '2330.TWO'])
+  assert.deepEqual(candidates('IB01', 'US', false), ['IB01.L', 'IB01'])
+  assert.deepEqual(candidates('VWRA', 'US', false), ['VWRA.L', 'VWRA'])
+  assert.deepEqual(candidates('XYZ', 'GLOBAL', false), ['XYZ', 'XYZ.L'])
+  assert.deepEqual(candidates('AAPL', 'US', false), ['AAPL'])
+  assert.equal(displaySymbol('IB01.L'), 'IB01')
+  assert.equal(displaySymbol('VWRA.L'), 'VWRA')
 })
