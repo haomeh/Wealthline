@@ -1,6 +1,7 @@
 // Site-wide links and a tiny path router for the public notice pages.
 
 import { useSyncExternalStore } from 'react'
+import { withViewTransition } from './motion'
 
 export const SITE_HOST = 'wealthline.haomeh.com'
 export const SITE_URL = `https://${SITE_HOST}`
@@ -59,12 +60,16 @@ export function usePage(): PageKey | null {
 // entry is one of ours or a page from before the app was opened.
 const depth = (): number => (window.history.state as { depth?: number } | null)?.depth ?? 0
 
-export function navigate(to: string, { replace = false, scroll = 'top', focus }: { replace?: boolean; scroll?: 'top' | 'preserve'; focus?: 'cashflow-records' } = {}) {
+export function navigate(to: string, { replace = false, scroll = 'top', focus, transition = !replace }: { replace?: boolean; scroll?: 'top' | 'preserve'; focus?: 'cashflow-records'; transition?: boolean } = {}) {
   if (to === window.location.pathname + window.location.search) return
-  if (replace) window.history.replaceState({ depth: depth(), ...(focus && { focus }) }, '', to)
-  else window.history.pushState({ depth: depth() + 1, ...(focus && { focus }) }, '', to)
-  window.dispatchEvent(new window.PopStateEvent('popstate'))
-  if (scroll === 'top') window.scrollTo({ top: 0 })
+  const run = () => {
+    if (replace) window.history.replaceState({ depth: depth(), ...(focus && { focus }) }, '', to)
+    else window.history.pushState({ depth: depth() + 1, ...(focus && { focus }) }, '', to)
+    window.dispatchEvent(new window.PopStateEvent('popstate'))
+    if (scroll === 'top') window.scrollTo({ top: 0 })
+  }
+  if (transition) withViewTransition(run)
+  else run()
 }
 
 // Whether the previous history entry is a page of this app.

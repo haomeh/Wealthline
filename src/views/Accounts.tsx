@@ -5,6 +5,7 @@ import { CSV_MAX_BYTES, CsvError, csvErrorText, decodeCsv, hasCsvHeader } from '
 import { REPO_URL } from '../site'
 import { ACCOUNT_KINDS, accountBaseValue, breakdown, cashCurrencies, type Account, type AccountKind, type Position, type Slice, type WealthData } from '../model'
 import { accountChange, accountLastUpdated, daysSince } from '../accountTrend'
+import { useFlipList, useSlidingPill } from '../motion'
 import { createStatementAssets, missingStatementAssets } from '../bankStatementAssets'
 import { displaySymbol } from '../quotes'
 import { useCalendarNow } from '../useCalendarNow'
@@ -49,6 +50,11 @@ export function Accounts({ data, onChange, view, setView, onBack, onRefreshPrice
   const showImport = view.page === 'list' && !!view.importing
   // Phone only: which kind of account the list shows. Wide screens show both tables.
   const [filter, setFilter] = useState<AccountKind | 'all'>('all')
+  const filterRef = useRef<HTMLDivElement>(null)
+  useSlidingPill(filterRef, filter, 'button.on')
+  const listRef = useRef<HTMLDivElement>(null)
+  const flipSig = `${filter}:${data.accounts.map((a) => `${a.id}:${accountBaseValue(data, a)}`).join(',')}`
+  useFlipList(listRef, flipSig)
   const setShowImport = (importing: boolean) => setView({ page: 'list', importing }, true)
 
   const saveAccount = (next: Account) => {
@@ -122,7 +128,8 @@ export function Accounts({ data, onChange, view, setView, onBack, onRefreshPrice
           </button>
         </div>
       </div>
-      {data.accounts.length > 0 && kinds.every(({ list }) => list.length) && <div className="segmented account-filter mobile-only" role="group" aria-label="帳戶類型">
+      {data.accounts.length > 0 && kinds.every(({ list }) => list.length) && <div className="segmented account-filter mobile-only" role="group" aria-label="帳戶類型" ref={filterRef}>
+        <span className="motion-pill" aria-hidden="true" />
         {([['all', '全部', data.accounts.length], ...kinds.map(({ kind, list }) => [kind, ACCOUNT_KINDS[kind].replace('帳戶', ''), list.length])] as [AccountKind | 'all', string, number][]).map(([k, label, n]) =>
           <button key={k} className={k === filter ? 'on' : ''} aria-pressed={k === filter} onClick={() => setFilter(k)}>{label} {n}</button>)}
       </div>}
@@ -148,6 +155,7 @@ export function Accounts({ data, onChange, view, setView, onBack, onRefreshPrice
           <small>{countries.slices.slice(0, 3).map((x) => `${x.label} ${(x.share * 100).toFixed(1)}%`).join(' · ')}{countries.slices.length > 3 ? ' · 其他' : ''}</small>
         </section>
       </div>}
+      <div ref={listRef}>
       {kinds.map(({ kind, list }) => list.length > 0 && (
         <section key={kind} className={`panel account-table ${filter !== 'all' && filter !== kind ? 'filtered-out' : ''}`} data-kind={kind} aria-label={ACCOUNT_KINDS[kind]}>
           <div className="account-group-head mobile-only"><span>{ACCOUNT_KINDS[kind]}</span><span className="num-serif">NT$ {fmt(list.reduce((n, x) => n + x.value, 0), 0)}</span></div>
@@ -158,8 +166,14 @@ export function Accounts({ data, onChange, view, setView, onBack, onRefreshPrice
             {list.map(({ a, value, change, updated }) => {
               const upd = updatedInfo(updated, now)
               return (
-              <li key={a.id}>
-                <button className="account-row" onClick={() => setView({ page: 'detail', id: a.id })}>
+              <li key={a.id} data-flip-key={a.id}>
+                <button className="account-row" onClick={(e) => {
+                  const nameEl = e.currentTarget.querySelector<HTMLElement>('.name')
+                  const valEl = e.currentTarget.querySelector<HTMLElement>('.value')
+                  if (nameEl) nameEl.style.viewTransitionName = 'account-title'
+                  if (valEl) valEl.style.viewTransitionName = 'account-value'
+                  setView({ page: 'detail', id: a.id })
+                }}>
                   <strong className="name">{a.name}</strong>
                   <span className={a.country ? 'country' : 'country muted'}>{a.country || '未設定'}</span>
                   <span className="category muted">{a.category}</span>
@@ -178,6 +192,7 @@ export function Accounts({ data, onChange, view, setView, onBack, onRefreshPrice
           </ul>
         </section>
       ))}
+      </div>
       {!showImport && (
         <AccountCoverage
           data={data}

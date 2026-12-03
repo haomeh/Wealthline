@@ -175,6 +175,7 @@ button.add-currency-toggle {
 }
 
 .segmented {
+  position: relative;
   display: inline-flex;
   gap: 2px;
   padding: 3px;
@@ -182,7 +183,24 @@ button.add-currency-toggle {
   background: var(--surface-2);
 }
 
+.segmented > .motion-pill {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  opacity: 0;
+}
+
+.segmented:has(> .motion-pill) button.on {
+  background: transparent;
+  box-shadow: none;
+}
+
 .segmented button {
+  position: relative;
+  z-index: 1;
   border: none;
   background: transparent;
   padding: 5px 13px;
@@ -390,6 +408,22 @@ dialog.review {
   background: var(--surface);
   color: var(--ink);
   box-shadow: 0 30px 80px -20px rgba(30, 20, 12, 0.5);
+  transition: transform 260ms cubic-bezier(.32, .72, 0, 1), opacity 200ms ease-out;
+}
+
+dialog.review[open] {
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+}
+
+dialog.review::backdrop {
+  background: rgba(20, 17, 14, 0.35);
+  transition: background 220ms ease-out;
+  @starting-style {
+    background: rgba(20, 17, 14, 0);
+  }
 }
 
 dialog.review::backdrop {
@@ -593,8 +627,37 @@ details.daily .hint {
     animation: none;
   }
 
+  dialog.review,
+  dialog.review::backdrop {
+    transition: opacity 150ms ease-out;
+  }
+
+  dialog.review[open] {
+    @starting-style {
+      opacity: 0;
+      transform: none;
+    }
+  }
+
   .spinner {
     animation-duration: 2.4s;
+  }
+
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation-duration: 150ms !important;
+  }
+}
+
+::view-transition-group(*) {
+  animation-duration: 300ms;
+  animation-timing-function: cubic-bezier(.32, .72, 0, 1);
+}
+
+@media (max-width: 760px) {
+  ::view-transition-group(*) {
+    animation-duration: 460ms;
   }
 }
 

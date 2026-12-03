@@ -1,4 +1,5 @@
-import { Fragment, type MouseEvent, type ReactNode } from 'react'
+import { Fragment, useRef, type MouseEvent, type ReactNode } from 'react'
+import { useSlidingPill } from '../motion'
 import type { UserProfile } from '../google/auth'
 import { DATA_FILE_NAME, FOLDER_NAME, HISTORY_FOLDER_NAME, LEDGER_FOLDER_NAME } from '../google/drive'
 import { MOBILE_TABS, NAV_GROUPS, TABS, type Tab } from '../routes'
@@ -106,12 +107,15 @@ export function Sidebar({ tab, importEntry, importingStatements, unclassified, u
   dataMenu: ReactNode
   menuFoot: ReactNode
 }) {
+  const navRef = useRef<HTMLElement>(null)
+  useSlidingPill(navRef, importEntry ? 'import' : tab, 'button.active')
   return <aside className="sidebar" aria-label="導覽">
     <div className="brand">
       <Logo size={32} />
       <span className="brand-name">Wealthline</span>
     </div>
-    <nav className="side-nav" aria-label="分頁">
+    <nav className="side-nav" aria-label="分頁" ref={navRef}>
+      <span className="motion-pill" aria-hidden="true" />
       {NAV_GROUPS.map((g) => (
         <Fragment key={g.label}>
           <span className="nav-group">{g.label}</span>
@@ -174,7 +178,10 @@ export function Sidebar({ tab, importEntry, importingStatements, unclassified, u
 
 // The phone's 收支 pages: 總覽, 信用卡 and 銀行流水 as one switch, and the import entry.
 export function CashflowTabs({ tab, importEntry, importingStatements, unclassified, unclassifiedCard, onTab, onImportEntry }: { tab: Tab; importEntry: boolean; importingStatements: boolean; unclassified: number; unclassifiedCard: number | null; onTab: (tab: Tab) => void; onImportEntry: () => void }) {
-  return <div className="segmented cashflow-tabs mobile-only" role="group" aria-label="收支分頁">
+  const ref = useRef<HTMLDivElement>(null)
+  useSlidingPill(ref, importEntry ? 'import' : tab, 'button.on')
+  return <div className="segmented cashflow-tabs mobile-only" role="group" aria-label="收支分頁" ref={ref}>
+    <span className="motion-pill" aria-hidden="true" />
     {([['cashflow', '總覽'], ['expenses', '信用卡'], ['bank-transactions', '銀行流水']] as const).map(([t, label]) => <button key={t} className={t === tab && !importEntry ? 'on' : ''} aria-pressed={t === tab && !importEntry} aria-label={navLabel(label, t, unclassifiedCard, unclassified)} onClick={() => onTab(t)}>{label}{t === 'expenses' && <NavBadge count={unclassifiedCard} kind="信用卡消費" />}{t === 'bank-transactions' && <NavBadge count={unclassified} />}</button>)}
     <button className={importEntry ? 'on' : ''} aria-pressed={importEntry} disabled={importingStatements} onClick={onImportEntry}>匯入</button>
   </div>
@@ -189,7 +196,10 @@ export function SaveBar({ unsavedCount, busy, saving, onRequestSave }: { unsaved
 
 export function TabBar({ tab, unclassified, onTab }: { tab: Tab; unclassified: number; onTab: (tab: Tab) => void }) {
   const current = MOBILE_TABS.find((t) => t.pages.includes(tab))?.tab
-  return <nav className="tab-bar" aria-label="主要分頁">
+  const ref = useRef<HTMLElement>(null)
+  useSlidingPill(ref, current ?? tab, 'button.active')
+  return <nav className="tab-bar" aria-label="主要分頁" ref={ref}>
+    <span className="motion-pill" aria-hidden="true" />
     {MOBILE_TABS.map((t) => (
       <button key={t.tab} className={t.tab === current ? 'active' : ''} aria-current={t.tab === current ? 'page' : undefined} onClick={() => onTab(t.tab)}>
         <span className={`tab-icon ${t.tab}`} aria-hidden />

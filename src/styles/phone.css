@@ -144,7 +144,13 @@
   .cashflow-tiles .cashflow-records-tile { order: 4; }
 
   /* 2e 儲存審查: a bottom sheet. */
-  dialog.review { width: 100%; max-width: 100%; margin: auto 0 0; padding: 12px 20px max(20px, env(safe-area-inset-bottom)); border-radius: var(--tile-radius) var(--tile-radius) 0 0; max-height: 88dvh; }
+  dialog.review { width: 100%; max-width: 100%; margin: auto 0 0; padding: 12px 20px max(20px, env(safe-area-inset-bottom)); border-radius: var(--tile-radius) var(--tile-radius) 0 0; max-height: 88dvh; transition: transform 380ms cubic-bezier(.32, .72, 0, 1), opacity 220ms ease-out; }
+  dialog.review[open] {
+    @starting-style {
+      opacity: 0;
+      transform: translateY(100%);
+    }
+  }
   dialog.review::before { content: ''; display: block; width: 40px; height: 5px; margin: 0 auto 14px; border-radius: 3px; background: var(--hairline); }
   dialog.review h3 { font-size: 21px; }
   dialog.review .review-actions { flex-direction: column-reverse; align-items: stretch; gap: 6px; }

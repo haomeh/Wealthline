@@ -153,7 +153,7 @@ function LiveCashflow({ data, onChange, busy = false, dirty, sessionIdentity, ca
               <span className="num-serif">{fmt(value, 0)}</span>
             </div>)}
           </section>
-          <section className="panel deep tile-stat desktop-only" aria-label="收支差額">
+          <section className="panel deep tile-stat desktop-only" aria-label="收支差額" style={{ viewTransitionName: 'cashflow-hero' }}>
             <span>收支差額 · TWD</span>
             <button disabled={stale} onClick={()=>selectMetric('difference')}><strong>{signed(shown.difference)}</strong></button>
             <small>收入 − 實際消費；不是帳戶餘額或淨資產</small>

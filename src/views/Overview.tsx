@@ -1,5 +1,6 @@
 import { useCalendarNow } from '../useCalendarNow'
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useSlidingPill } from '../motion'
 import { ActionIcon } from './ActionIcon'
 import { Logo } from './Site'
 import type { HistoricalPoint } from '../quantityHistory'
@@ -74,6 +75,10 @@ export function Overview({ data: loaded, onGoHistory, onGoRates, onGoLiabilities
   const [selected, setSelected] = useState('current')
   const [mode, setMode] = useState<Mode>('total')
   const [range, setRange] = useState<Range>('1m')
+  const modeRef = useRef<HTMLDivElement>(null)
+  const rangeRef = useRef<HTMLDivElement>(null)
+  useSlidingPill(modeRef, mode, 'button.on')
+  useSlidingPill(rangeRef, range, 'button.on')
   const live = snapshotOf(data, now)
   const points: HistoricalPoint[] = [...totalPoints(historical.data, now).filter(p => p.date !== live.date || p.manual), live]
   const allPoints = totalPoints(historical.data, now)
@@ -165,8 +170,8 @@ export function Overview({ data: loaded, onGoHistory, onGoRates, onGoLiabilities
               </div>
             </div> : <div><span className="eyebrow">資產時間線</span><h3>{point.date.replaceAll('-', '/')}</h3></div>}
             <div className="trend-controls">
-              <div className="segmented trend-mode" role="group" aria-label="顯示方式">{(Object.keys(MODES) as Mode[]).map(m => <button key={m} aria-pressed={m === mode} className={m === mode ? 'on' : ''} onClick={() => setMode(m)}>{MODES[m]}</button>)}</div>
-              <div className="segmented trend-range" role="group" aria-label="期間">{(Object.keys(RANGES) as Range[]).map(r => <button key={r} aria-pressed={r === range} className={r === range ? 'on' : ''} onClick={() => setRange(r)}>{RANGES[r]}</button>)}</div>
+              <div className="segmented trend-mode" role="group" aria-label="顯示方式" ref={modeRef}><span className="motion-pill" aria-hidden="true" />{(Object.keys(MODES) as Mode[]).map(m => <button key={m} aria-pressed={m === mode} className={m === mode ? 'on' : ''} onClick={() => setMode(m)}>{MODES[m]}</button>)}</div>
+              <div className="segmented trend-range" role="group" aria-label="期間" ref={rangeRef}><span className="motion-pill" aria-hidden="true" />{(Object.keys(RANGES) as Range[]).map(r => <button key={r} aria-pressed={r === range} className={r === range ? 'on' : ''} onClick={() => setRange(r)}>{RANGES[r]}</button>)}</div>
             </div>
           </div>
           <TrendChart dates={chartPoints.map(p => p.date)} series={seriesFor(mode, chartPoints, accountNames)} area={mode === 'total'} />
@@ -293,7 +298,7 @@ function monthChange(points: HistoricalPoint[], now: string) {
 function MonthTile({ label, income, consumption, difference, currency, onClick }: { label: string; income: number; consumption: number; difference: number; currency: string; onClick?: () => void }) {
   const max = Math.max(income, consumption, 1)
   const bar = (n: number) => `${Math.max(4, Math.max(0, n) / max * 100)}%`
-  return <button className="panel tile-stat overview-month mobile-only" onClick={onClick} aria-label={`${label}：收入 ${fmt(income, 0)}，消費 ${fmt(consumption, 0)}，差額 ${fmt(difference, 0)} ${currency}`}>
+  return <button className="panel tile-stat overview-month mobile-only" style={{ viewTransitionName: 'cashflow-hero' }} onClick={onClick} aria-label={`${label}：收入 ${fmt(income, 0)}，消費 ${fmt(consumption, 0)}，差額 ${fmt(difference, 0)} ${currency}`}>
     <span>{label}{currency !== 'TWD' && ` · ${currency}`}</span>
     <strong className={difference >= 0 ? 'up' : 'down'}>{difference >= 0 ? '+' : '−'}{fmt(Math.abs(difference), 0)}</strong>
     <span className="month-bars" aria-hidden><i style={{ height: bar(income), background: 'var(--s2)' }} /><i style={{ height: bar(consumption), background: 'var(--s1)' }} /></span>

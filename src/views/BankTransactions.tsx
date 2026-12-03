@@ -3,6 +3,7 @@ import { navigate } from '../site'
 import { bankStatementIdentity } from '../bankStatementAssets'
 import { applyBankLedger, bankDisplayAccounts, type BankLedgerPatch } from '../ledgerEdits'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useFlipList } from '../motion'
 import type { WealthData } from '../model'
 import type { LedgerScope } from '../google/driveStore'
 import { bankCategoryRuleIndex, classifyBankTransaction, mergeBankTransactions, type BankTransaction, type BankTransactionAccount, type BankCategoryRule } from '../bankTransactions'
@@ -83,6 +84,8 @@ export function BankTransactions({data,onChange,busy,passwordScope,historyReady=
   }
   return groups
  },[filtered,currentPage])
+ const bankRecordsRef=useRef<HTMLDivElement>(null)
+ useFlipList(bankRecordsRef,[...groups.keys()].join(','))
  const setFilter=(set:(value:string)=>void)=>(e:{target:{value:string}})=>{set(e.target.value);setPage(0)}
  function change(patch:BankLedgerPatch) {
  const current=latest.current;if(current.busy)return
@@ -132,7 +135,7 @@ export function BankTransactions({data,onChange,busy,passwordScope,historyReady=
  <p className="bank-swipe-hint muted small">向左滑一筆流水可編輯或設定分類。</p><p className="bank-filter-summary"><span>{filtered.length} 筆符合篩選</span>{filteredPending>0&&kindFilter!=='pending'&&<button type="button" className="link" onClick={()=>{setKindFilter('pending');setPage(0)}}>其中 {filteredPending} 筆未分類，只看這些</button>}{(monthFilter||accountFilter||currencyFilter||kindFilter||search)&&<button type="button" className="link" onClick={()=>{setMonthFilter('');setAccountFilter('');setCurrencyFilter('');setKindFilter('');setSearch('');setPage(0)}}>清除篩選</button>}</p></>}
  {!rows.length&&!ledger?.months.length && <p className="empty">{ledger?`${monthLabel(ledger.from)}起沒有銀行流水。`:'還沒有銀行流水。按「匯入銀行帳單」選擇 PDF 或 CSV 帳單；也可以在下方「流水帳戶」新增帳戶後手動記帳。'}</p>}
  {monthUnloaded ? <MonthLoading month={monthFilter} status={ledger!.status} onRetry={()=>ledger!.onLoadMonth(monthFilter)}/> : (!!rows.length||!!ledger?.months.length)&&!filtered.length && <p className="empty">沒有符合篩選的流水。</p>}
- <div className="bank-records">{[...groups.entries()].map(([month,monthRows])=>{const totals=monthTotals.get(month);return <section key={month} className="bank-month" aria-label={`${monthLabel(month)} 銀行流水`}>
+ <div className="bank-records" ref={bankRecordsRef}>{[...groups.entries()].map(([month,monthRows])=>{const totals=monthTotals.get(month);return <section key={month} data-flip-key={month} className="bank-month" aria-label={`${monthLabel(month)} 銀行流水`}>
   <header className="bank-month-head"><h4>{monthLabel(month)}</h4><span className="muted small">{totals?.count ?? monthRows.length} 筆</span>{totals&&<span className="bank-month-totals">{[...totals.currencies].sort(([a],[b])=>a.localeCompare(b)).map(([currency,money])=><span key={currency}><small>{currency}</small>{money.credit>0&&<span className="bank-month-in">+{listAmount(money.credit,currency)}</span>}{money.debit>0&&<span>−{listAmount(money.debit,currency)}</span>}</span>)}</span>}</header>
   {monthRows.map(row=><BankRecord key={row.id} row={row} date={row.date} account={accountLabels.get(row.accountId)??'未辨識帳戶'} rules={rules} busy={busy} revealed={revealed===row.id} onReveal={open=>setRevealed(open?row.id:null)} onEdit={()=>setEditing(row)} onRule={()=>editRule(row)}/>)}
  </section>})}</div>{ledger&&hasEarlier(ledger)&&!monthFilter&&currentPage+1===pageCount&&<LoadEarlier ledger={ledger}/>}{pager}</section>

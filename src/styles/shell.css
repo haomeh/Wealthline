@@ -53,9 +53,25 @@
 }
 
 .side-nav {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+.side-nav > .motion-pill {
+  position: absolute;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  opacity: 0;
+}
+
+.side-nav:has(> .motion-pill) button.active {
+  background: transparent;
+  box-shadow: none;
 }
 
 .side-nav .nav-group {
@@ -69,6 +85,8 @@
 }
 
 .side-nav button {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -233,7 +251,25 @@
   flex-direction: column;
   gap: 12px;
   word-break: break-word;
+  transform-origin: bottom left;
+  transition: transform 230ms cubic-bezier(.32, .72, 0, 1), opacity 180ms ease-out;
 }
+
+.account-menu[open] .menu {
+  @starting-style {
+    opacity: 0;
+    transform: scale(0.94) translateY(6px);
+  }
+}
+
+.account-menu[open] .menu > * {
+  animation: fade-in 180ms ease-out backwards;
+}
+
+.account-menu[open] .menu > :nth-child(2) { animation-delay: 25ms; }
+.account-menu[open] .menu > :nth-child(3) { animation-delay: 50ms; }
+.account-menu[open] .menu > :nth-child(4) { animation-delay: 75ms; }
+.account-menu[open] .menu > :nth-child(n + 5) { animation-delay: 100ms; }
 
 .menu-who {
   display: flex;
@@ -419,6 +455,11 @@
     color: var(--page);
     font-size: 14px;
     box-shadow: 0 12px 30px -10px rgba(0, 0, 0, 0.4);
+    transition: transform 320ms cubic-bezier(.32, .72, 0, 1), opacity 220ms ease-out;
+    @starting-style {
+      opacity: 0;
+      transform: translateY(24px);
+    }
   }
 
   .save-bar button.primary {

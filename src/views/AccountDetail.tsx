@@ -105,7 +105,7 @@ export function AccountDetail({ data, account: a, onChange, onEdit, onBack, onRe
             <button className="link mobile-only" onClick={onEdit}>編輯帳戶</button>
           </div>
           <p className="detail-meta muted mobile-only">{[ACCOUNT_KINDS[a.kind], a.country, a.category].filter(Boolean).join(' · ')}</p>
-          <h2>{a.name}</h2>
+          <h2 style={{ viewTransitionName: 'account-title' }}>{a.name}</h2>
         </div>
       </div>
       <div className="detail-grid">
@@ -113,7 +113,7 @@ export function AccountDetail({ data, account: a, onChange, onEdit, onBack, onRe
           <section className="panel account-value" aria-label="台幣價值">
             <div className="tile-stat">
               <span>台幣價值</span>
-              <strong className="figure">NT$ {fmt(value, 0)}</strong>
+              <strong className="figure" style={{ viewTransitionName: 'account-value' }}>NT$ {fmt(value, 0)}</strong>
               {change !== null && <small className={change > 0.0005 ? 'change up' : change < -0.0005 ? 'change down' : 'muted'}>
                 {change > 0.0005 ? '↑' : change < -0.0005 ? '↓' : ''} {Math.abs(change * 100).toFixed(1)}% · 30 天
               </small>}

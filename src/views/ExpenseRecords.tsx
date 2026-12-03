@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
+import { useFlipList } from '../motion'
 import { CARD_TRANSFER, expenseCategory, type Expense, type ExpenseCategoryRule } from '../expenses'
 import { fmt } from '../format'
 import { RecordMoney } from './RecordMoney'
@@ -19,7 +20,10 @@ export function ExpenseRecords({ expenses, rules, busy = false, showCategory = f
     group.rows.push(expense)
     groups.set(key, group)
   }
-  return <div className="expense-records record-groups">{[...groups].map(([key, group]) => <section key={key}>
+  const listRef = useRef<HTMLDivElement>(null)
+  const keys = [...groups.keys()]
+  useFlipList(listRef, keys.join(','))
+  return <div className="expense-records record-groups" ref={listRef}>{[...groups].map(([key, group]) => <section key={key} data-flip-key={key}>
     <header className="record-group-head"><time dateTime={group.date}>{group.date}</time><span title={group.card}>{group.card || '未命名卡片'}</span></header>
     {group.rows.map(expense => { const category = expenseCategory(expense, rules), transfer = category === CARD_TRANSFER
       const kind = transfer ? '帳戶移轉' : expense.amount < 0 ? '退款' : '消費'
