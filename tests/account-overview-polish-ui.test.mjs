@@ -4,7 +4,7 @@ import { createServer } from 'vite'
 import { JSDOM } from 'jsdom'
 import { act, createElement } from 'react'
 
-let server, dom, root, createRoot, Accounts, AccountDetail, Overview, Sparkline, TrendChart, model
+let server, dom, root, createRoot, Accounts, AccountDetail, Overview, Sparkline, TrendChart, QuantityHistory, model
 const originalFetch = globalThis.fetch
 before(async () => {
   dom = new JSDOM('<div id="root"></div>', { url: 'https://wealthline.test/' })
@@ -21,6 +21,7 @@ before(async () => {
   ;({ Overview } = await server.ssrLoadModule('/src/views/Overview.tsx'))
   ;({ Sparkline } = await server.ssrLoadModule('/src/views/Sparkline.tsx'))
   ;({ TrendChart } = await server.ssrLoadModule('/src/views/TrendChart.tsx'))
+  ;({ QuantityHistory } = await server.ssrLoadModule('/src/views/QuantityHistory.tsx'))
   model = await server.ssrLoadModule('/src/model.ts')
 })
 afterEach(async () => { if (root) await act(() => root.unmount()); root = null; delete globalThis.confirm })
@@ -255,4 +256,44 @@ test('TrendChart activates tooltip on touch pointerdown and keeps it on touch po
   assert.match(document.querySelector('.trend-tip')?.textContent ?? '', /2026\/11\/15/)
   await fire('pointerout', 390, 'touch')
   assert.match(document.querySelector('.trend-tip')?.textContent ?? '', /2026\/11\/15/)
+})
+
+test('QuantityHistory calendar highlights recorded days, periods, and lets empty days start prefilled entry', async () => {
+  const requests = []
+  const data = {
+    ...model.emptyData(),
+    accounts: [{ id: 'a1', name: 'Broker', kind: 'investment', category: '股票', country: 'TW', positions: [holding('h1', '0050')] }],
+    history: {
+      changes: [],
+      snapshots: [],
+      holdingPeriods: [{
+        id: 'p1', start: '2026-10-05', end: '2026-10-10', timeZone: 'Asia/Taipei',
+        accountId: 'a1', account: 'Broker', category: '股票', country: 'TW',
+        type: 'holding', symbol: '0050', currency: 'TWD', quantity: 10,
+      }],
+      quantityDays: [{
+        date: '2026-10-03', updatedAt: '2026-10-03T10:00:00Z',
+        entries: [{ accountId: 'a1', account: 'Broker', category: '股票', country: 'TW', type: 'holding', symbol: '0050', currency: 'TWD', quantity: 5 }],
+      }],
+    },
+  }
+  await mount(createElement(QuantityHistory, { data, onChange() {}, onRequest(req) { requests.push(req) } }))
+  const cal = document.querySelector('.quantity-calendar')
+  assert.ok(cal)
+  const day3 = cal.querySelector('[data-qcal-date="2026-10-03"]')
+  const day6 = cal.querySelector('[data-qcal-date="2026-10-06"]')
+  assert.ok(day3.classList.contains('has-single'))
+  assert.ok(day3.classList.contains('selected'))
+  assert.ok(day6.classList.contains('in-period'))
+  assert.match(document.querySelector('.qcal-selected').textContent, /2026-10-03 · 單日補登/)
+
+  await click(day6)
+  assert.match(document.querySelector('.qcal-selected').textContent, /2026-10-06/)
+  assert.match(document.querySelector('.qcal-selected').textContent, /涵蓋 1 個持有期間/)
+  await click(button('＋ 補登這天數量'))
+  assert.equal(requests.at(-1)?.date, '2026-10-06')
+
+  await click(button('全部列表'))
+  assert.equal(document.querySelector('.quantity-calendar'), null)
+  assert.ok(document.querySelector('[data-period-management="true"]'))
 })

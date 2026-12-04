@@ -336,3 +336,40 @@ button.pin-chip:hover:not(:disabled) { background: var(--ink); opacity: 0.85; }
 .account-node-head time { font-family: var(--num); font-variant-numeric: lining-nums tabular-nums; font-weight: 600; font-size: 14px; }
 .account-node-detail { overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .account-node-actions { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+
+.qcal-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin: 4px 0 12px; }
+.qcal-toolbar .segmented { margin: 0; }
+.qcal-filter { margin: 0; min-width: 180px; }
+
+.quantity-calendar { border: 1px solid var(--hairline); border-radius: var(--card-radius); padding: 14px; background: var(--surface-2); margin-bottom: 12px; }
+.qcal-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 10px; }
+.qcal-nav { display: inline-flex; align-items: center; gap: 8px; }
+.qcal-arrow { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border-radius: 9px; border: 1px solid var(--hairline); background: var(--surface); color: var(--ink-2); }
+.qcal-title { font-size: 15px; min-width: 96px; text-align: center; font-variant-numeric: tabular-nums; }
+.qcal-jump select { font-size: 13px; padding: 6px 10px; }
+
+.qcal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.qcal-weekday { text-align: center; font-size: 11px; color: var(--muted); padding: 4px 0; }
+.qcal-cell { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 44px; padding: 4px 2px; border-radius: 10px; border: 1px solid transparent; background: var(--surface); color: var(--ink); font-size: 13px; font-variant-numeric: tabular-nums; }
+.qcal-cell.empty { background: transparent; border-color: transparent; pointer-events: none; }
+.qcal-cell.in-period { background: color-mix(in srgb, var(--accent-wash) 55%, var(--surface)); }
+.qcal-cell.today { border-color: var(--hairline); font-weight: 700; }
+.qcal-cell.selected { border-color: var(--accent); background: var(--accent-wash); color: var(--accent); font-weight: 700; }
+.qcal-cell:not(.empty):hover { border-color: var(--accent); }
+
+.qcal-marks { display: inline-flex; align-items: center; gap: 3px; min-height: 6px; }
+.qcal-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; }
+.qcal-dot.inventory { background: var(--good); }
+.qcal-dot.completion { background: var(--accent); }
+.qcal-dot.single { background: var(--ink-2); }
+.qcal-dot.period { background: var(--accent); opacity: 0.55; }
+
+.qcal-legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--hairline); }
+.qcal-legend > span { display: inline-flex; align-items: center; gap: 5px; }
+
+.qcal-selected { border: 1px solid var(--hairline); border-radius: var(--card-radius); padding: 12px 14px; margin-bottom: 12px; background: var(--surface); }
+.qcal-selected-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-bottom: 8px; }
+.qcal-selected-empty { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.qcal-selected-empty p { margin: 2px 0 0; }
+.qcal-periods { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--hairline); font-size: 13px; }
+.qcal-period-chip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }

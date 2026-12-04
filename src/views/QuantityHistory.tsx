@@ -7,6 +7,8 @@ import { ActionIcon } from './ActionIcon'
 import { localDate } from '../history'
 import { entriesForDate, entryValue, historyCatalog, instrumentKey, parseQuantityDays, quantityPoint, validatePastDate, valueDays, valueEntries, type QuantityDay, type QuantityEntry } from '../quantityHistory'
 import { useHistoryExit } from '../useHistoryExit'
+import { useSlidingPill } from '../motion'
+import { QuantityCalendar } from './QuantityCalendar'
 import { HistoryBaseline } from './HistoryBaseline'
 import { HistoricalFxValue } from './HistoricalFxValue'
 import { quantityOnly } from '../historyBaseline'
@@ -26,6 +28,18 @@ export function QuantityHistory({ data, busy = false, onChange, request: editing
   const [undo, setUndo] = useState<{ before: {days?:QuantityDay[];periods?:HoldingPeriod[]}; after: {days?:QuantityDay[];periods?:HoldingPeriod[]} } | null>(null)
   const [error, setError] = useState('')
   const [filter, setFilter] = useState('')
+  const [viewMode, setViewMode] = useState<'calendar' | 'list'>('calendar')
+  const viewToggleRef = useRef<HTMLDivElement>(null)
+  useSlidingPill(viewToggleRef, viewMode, 'button.on')
+  const today = localDate(stamp())
+  const days = data.history.quantityDays ?? []
+  const periods = data.history.holdingPeriods ?? []
+  const accounts = [...new Map(days.flatMap(d => [...d.entries,...(d.completion?.entries ?? [])].map(e => [e.accountId, e.account] as const))).entries()]
+  const activeFilter = accounts.some(([id]) => id === filter) ? filter : ''
+  const filteredDays = [...days].reverse().filter(day => !activeFilter || day.entries.some(e => e.accountId === activeFilter))
+  const recordedMonths = [...new Set(filteredDays.map(d => d.date.slice(0, 7)))].sort().reverse()
+  const [calendarMonth, setCalendarMonth] = useState(() => filteredDays[0]?.date.slice(0, 7) ?? today.slice(0, 7))
+  const [selectedDate, setSelectedDate] = useState(() => filteredDays[0]?.date ?? today)
   const previousEditing=useRef(editing)
   useEffect(()=>{
     if(previousEditing.current && !editing) {
@@ -36,37 +50,109 @@ export function QuantityHistory({ data, busy = false, onChange, request: editing
     }
     previousEditing.current=editing
   },[editing])
-  const days = data.history.quantityDays ?? []
-  const apply = (next: WealthData) => { onChange(next); setUndo({ before:{days:data.history.quantityDays,periods:data.history.holdingPeriods}, after:{days:next.history.quantityDays,periods:next.history.holdingPeriods} }); }
-  const accounts = [...new Map(days.flatMap(d => [...d.entries,...(d.completion?.entries ?? [])].map(e => [e.accountId, e.account] as const))).entries()]
-  const activeFilter = accounts.some(([id]) => id === filter) ? filter : ''
+  const apply = (next: WealthData, focusDate?: string) => {
+    onChange(next)
+    setUndo({ before:{days:data.history.quantityDays,periods:data.history.holdingPeriods}, after:{days:next.history.quantityDays,periods:next.history.holdingPeriods} })
+    const changed = focusDate || next.history.quantityDays?.find((d, i) => d !== data.history.quantityDays?.[i])?.date
+    if (changed) {
+      setCalendarMonth(changed.slice(0, 7))
+      setSelectedDate(changed)
+    }
+  }
+  const renderDayDetails = (day: QuantityDay) => (
+    <details className="quantity-day" key={day.date}>
+      <summary>{day.date}{day.inventory ? ' · 完整回補' : day.completion ? ' · 當日補齊' : ''} · {day.entries.filter(e => (!activeFilter || e.accountId === activeFilter) && e.quantity !== null).length} 項已填數量</summary>
+      <div className="quantity-rows">{(displayDays?.find(d => d.date === day.date)?.entries ?? day.entries).filter(e => !activeFilter || e.accountId === activeFilter).map(entry => <QuantityRecord key={instrumentKey(entry)} entry={entry} carried={carried?.(day.date, entry)} actions={
+        <button disabled={busy} title="編輯這項數量" data-history-entry={`item:${day.date}:${instrumentKey(entry)}`} aria-label={`編輯 ${day.date} ${nameOf(entry)}`} onClick={() => setEditing({ date: day.date, expected: day, entryKey: instrumentKey(entry),focusKey:`item:${day.date}:${instrumentKey(entry)}` })}><ActionIcon name="edit" /></button>
+      } />)}</div>
+      <div className="row"><button disabled={busy} data-history-entry={`list:${day.date}`} onClick={() => setEditing({ date: day.date, mode:'baseline', expected: day,focusKey:`list:${day.date}` })}>編輯 {day.date}</button><button disabled={busy} className="danger" onClick={() => {
+        if (confirm(removalMessage(data,day.date))) apply({ ...data, history: { ...data.history, quantityDays: days.filter(d => d !== day) } })
+      }}>移除 {day.date}</button></div>
+    </details>
+  )
+  const selectedDay = filteredDays.find(d => d.date === selectedDate)
+  const monthDays = filteredDays.filter(d => d.date.startsWith(`${calendarMonth}-`))
+  const activePeriodsOnDate = periods.filter(p => p.start <= selectedDate && (!p.end || selectedDate < p.end))
   return <section className="panel quantity-panel" aria-label="歷史持倉數量">
-    <div className="panel-head"><h3>歷史持倉數量</h3>{!editing && <div className="history-entry-actions"><button disabled={busy} data-history-entry="new" onClick={() => setEditing({ date: localDate(stamp()),focusKey:'new' })}>＋ 補登歷史數量</button><button disabled={busy} data-history-entry="baseline" onClick={()=>setEditing({date:'',mode:'baseline',focusKey:'baseline'})}>沿用持倉回補差異</button></div>}</div>
-    <p className="muted small">補登單日或持有期間；修改既有紀錄可從日期列直接選項目。所有操作只影響歷史數量。</p>
+    <div className="panel-head"><h3>歷史持倉數量</h3>{!editing && <div className="history-entry-actions"><button disabled={busy} data-history-entry="new" onClick={() => setEditing({ date: selectedDate || today,focusKey:'new' })}>＋ 補登歷史數量</button><button disabled={busy} data-history-entry="baseline" onClick={()=>setEditing({date:'',mode:'baseline',focusKey:'baseline'})}>沿用持倉回補差異</button></div>}</div>
+    <p className="muted small">補登單日或持有期間；修改既有紀錄可從日曆點選日期或由日期列選項目。所有操作只影響歷史數量。</p>
     {days.some(d=>[...d.entries,...(d.completion?.entries ?? [])].some(e=>e.quantity===null)) && <p className="notice">既有未知數量會保留並中斷對應持有期間。舊資料無法判別佔位或刻意清除，請逐項核對，不會自動移除。</p>}
     {error && <p role="alert" className="banner error">{error}</p>}
     {editing?.mode==='baseline' ? <HistoryBaseline key={editing.date} initialDate={editing.date} data={data} busy={busy} onCancel={()=>setEditing(undefined)} onApply={next=>{apply(next);setEditing(undefined)}}/> : editing ? <QuantityEditor key={`${editing.date}:${editing.entryKey ?? ''}`} data={data} busy={busy} date={editing.date} expected={editing.expected} entryKey={editing.entryKey}
       onCancel={() => setEditing(undefined)} onApply={next => { apply(next); setEditing(undefined) }} /> : <>
+      <div className="qcal-toolbar">
+        <div className="segmented" role="group" aria-label="歷史檢視方式" ref={viewToggleRef}>
+          <span className="motion-pill" aria-hidden="true" />
+          <button type="button" className={viewMode === 'calendar' ? 'on' : ''} aria-pressed={viewMode === 'calendar'} onClick={() => setViewMode('calendar')}>日曆</button>
+          <button type="button" className={viewMode === 'list' ? 'on' : ''} aria-pressed={viewMode === 'list'} onClick={() => setViewMode('list')}>全部列表</button>
+        </div>
+        {days.length > 0 && <label className="field qcal-filter"><span>篩選已補登帳戶</span><select value={activeFilter} onChange={e => setFilter(e.target.value)}><option value="">全部帳戶</option>{accounts.map(([id,name]) => <option key={id} value={id}>{name}</option>)}</select></label>}
+      </div>
       {undo && <button disabled={busy} onClick={() => {
         if ((data.history.quantityDays !== undo.after.days || data.history.holdingPeriods !== undo.after.periods)) { setError('歷史已變更，無法直接復原；請重新檢查。'); return }
         onChange({ ...data, history: { ...data.history, quantityDays: undo.before.days ?? [], holdingPeriods: undo.before.periods } }); setUndo(null)
       }}>復原上次歷史修改</button>}
-      {(data.history.holdingPeriods ?? []).map(period => <details className="quantity-day" data-period-management="true" key={period.id}>
+      {periods.map(period => <details className="quantity-day" data-period-management="true" key={period.id}>
         <summary>{period.start} → {period.end ?? '持續持有'} · {period.symbol || period.currency}</summary>
         <p>{period.account} · {period.currency} · 數量 {fmt(period.quantity,8)}</p>
         <p className="muted small">開始日含、結束／賣出日不含；日曆時區 {period.timeZone}。明確數量紀錄及較晚開始的期間優先。</p>
-        <button disabled={busy} className="danger" onClick={() => { if(confirm('移除此持有期間？會依其他期間與單日紀錄重新估算，目前持倉不變。')) apply({...data,history:{...data.history,holdingPeriods:data.history.holdingPeriods?.filter(p=>p.id!==period.id)}}) }}>移除期間 {period.start}</button>
+        <button disabled={busy} className="danger" onClick={() => { if(confirm('移除此持有期間？會依其他期間與單日紀錄重新估算，目前持倉不變。')) apply({...data,history:{...data.history,holdingPeriods:periods.filter(p=>p.id!==period.id)}}) }}>移除期間 {period.start}</button>
       </details>)}
-      {!days.length ? <p className="muted">尚未單日補登。舊每日快照只有總額，無法還原各持倉數量。</p> : <label className="field"><span>篩選已補登帳戶</span><select value={activeFilter} onChange={e => setFilter(e.target.value)}><option value="">全部帳戶</option>{accounts.map(([id,name]) => <option key={id} value={id}>{name}</option>)}</select></label>}
-      {[...days].reverse().filter(day => !activeFilter || day.entries.some(e => e.accountId === activeFilter)).map(day => <details className="quantity-day" key={day.date}>
-        <summary>{day.date}{day.inventory ? ' · 完整回補' : day.completion ? ' · 當日補齊' : ''} · {day.entries.filter(e => (!activeFilter || e.accountId === activeFilter) && e.quantity !== null).length} 項已填數量</summary>
-        <div className="quantity-rows">{(displayDays?.find(d => d.date === day.date)?.entries ?? day.entries).filter(e => !activeFilter || e.accountId === activeFilter).map(entry => <QuantityRecord key={instrumentKey(entry)} entry={entry} carried={carried?.(day.date, entry)} actions={
-          <button disabled={busy} title="編輯這項數量" data-history-entry={`item:${day.date}:${instrumentKey(entry)}`} aria-label={`編輯 ${day.date} ${nameOf(entry)}`} onClick={() => setEditing({ date: day.date, expected: day, entryKey: instrumentKey(entry),focusKey:`item:${day.date}:${instrumentKey(entry)}` })}><ActionIcon name="edit" /></button>
-        } />)}</div>
-        <div className="row"><button disabled={busy} data-history-entry={`list:${day.date}`} onClick={() => setEditing({ date: day.date, mode:'baseline', expected: day,focusKey:`list:${day.date}` })}>編輯 {day.date}</button><button disabled={busy} className="danger" onClick={() => {
-          if (confirm(removalMessage(data,day.date))) apply({ ...data, history: { ...data.history, quantityDays: days.filter(d => d !== day) } })
-        }}>移除 {day.date}</button></div>
-      </details>)}
+      {viewMode === 'calendar' ? <>
+        <QuantityCalendar
+          month={calendarMonth}
+          selectedDate={selectedDate}
+          today={today}
+          days={filteredDays}
+          periods={periods}
+          recordedMonths={recordedMonths}
+          onMonthChange={(m) => {
+            setCalendarMonth(m)
+            if (!selectedDate.startsWith(`${m}-`)) {
+              const firstInMonth = filteredDays.find(d => d.date.startsWith(`${m}-`))
+              setSelectedDate(firstInMonth?.date ?? `${m}-01`)
+            }
+          }}
+          onSelectDate={(d) => {
+            setSelectedDate(d)
+            setCalendarMonth(d.slice(0, 7))
+          }}
+        />
+        <div className="qcal-selected" aria-label="選定日期紀錄">
+          {selectedDay ? <>
+            <div className="qcal-selected-head">
+              <strong>{selectedDay.date}{selectedDay.inventory ? ' · 完整回補' : selectedDay.completion ? ' · 當日補齊' : ' · 單日補登'}</strong>
+              <div className="row">
+                <button type="button" disabled={busy} onClick={() => setEditing({ date: selectedDay.date, mode: 'baseline', expected: selectedDay, focusKey: `list:${selectedDay.date}` })}>編輯 {selectedDay.date}</button>
+                <button type="button" disabled={busy} className="danger" onClick={() => {
+                  if (confirm(removalMessage(data, selectedDay.date))) apply({ ...data, history: { ...data.history, quantityDays: days.filter(d => d !== selectedDay) } })
+                }}>移除</button>
+              </div>
+            </div>
+            <div className="quantity-rows">{(displayDays?.find(d => d.date === selectedDay.date)?.entries ?? selectedDay.entries).filter(e => !activeFilter || e.accountId === activeFilter).map(entry => <QuantityRecord key={instrumentKey(entry)} entry={entry} carried={carried?.(selectedDay.date, entry)} actions={
+              <button disabled={busy} title="從選定日編輯這項數量" data-history-entry={`selected:${selectedDay.date}:${instrumentKey(entry)}`} aria-label={`編輯選定日 ${selectedDay.date} ${nameOf(entry)}`} onClick={() => setEditing({ date: selectedDay.date, expected: selectedDay, entryKey: instrumentKey(entry), focusKey: `selected:${selectedDay.date}:${instrumentKey(entry)}` })}><ActionIcon name="edit" /></button>
+            } />)}</div>
+          </> : <div className="qcal-selected-empty">
+            <div>
+              <strong>{selectedDate}</strong>
+              <p className="muted small">{activePeriodsOnDate.length ? `涵蓋 ${activePeriodsOnDate.length} 個持有期間，尚無單日補登。` : '這天還沒有歷史數量紀錄。'}</p>
+            </div>
+            {!editing && <div className="row">
+              <button type="button" disabled={busy} onClick={() => setEditing({ date: selectedDate, focusKey: 'new' })}>＋ 補登這天數量</button>
+              <button type="button" disabled={busy} onClick={() => setEditing({ date: selectedDate, mode: 'baseline', focusKey: 'baseline' })}>沿用持倉回補這天</button>
+            </div>}
+          </div>}
+          {activePeriodsOnDate.length > 0 && <div className="qcal-periods">
+            {activePeriodsOnDate.map(period => <div className="qcal-period-chip" key={period.id}>
+              <span>持有期間：{period.start} → {period.end ?? '持續持有'} · {period.account} · {period.symbol || period.currency}（{fmt(period.quantity, 8)}）</span>
+              <button type="button" className="link danger" disabled={busy} onClick={() => { if (confirm('移除此持有期間？會依其他期間與單日紀錄重新估算，目前持倉不變。')) apply({ ...data, history: { ...data.history, holdingPeriods: periods.filter(p => p.id !== period.id) } }) }}>移除期間</button>
+            </div>)}
+          </div>}
+        </div>
+        {monthDays.map(renderDayDetails)}
+      </> : <>
+        {!days.length ? <p className="muted">尚未單日補登。舊每日快照只有總額，無法還原各持倉數量。</p> : filteredDays.map(renderDayDetails)}
+      </>}
     </>}
   </section>
 }
