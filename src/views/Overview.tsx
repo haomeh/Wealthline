@@ -16,6 +16,7 @@ import { balanceSheet } from '../liabilities'
 import { projectLiability } from '../loanSchedule'
 import { fmt } from '../format'
 import {
+  allocationCategory,
   CATEGORIES,
   COMMON_CURRENCIES,
   COUNTRIES,
@@ -211,7 +212,7 @@ export function Overview({ data: loaded, onGoHistory, onGoRates, onGoLiabilities
   const totals = balanceSheet(data, now)
   const missing = missingRates(data)
   const unlinked = missingStatementAssets(data)
-  const byCategory = breakdown(data, (a) => a.category)
+  const byCategory = breakdown(data, allocationCategory)
   const accounts = breakdown(data, accountLabel).slices
   const hasCountry = data.accounts.some((a) => a.country)
   const currencyBar = <ShareBar slices={colorize(breakdown(data, (_, p) => p.currency).slices, COMMON_CURRENCIES)} />

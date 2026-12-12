@@ -7,6 +7,7 @@ import { balanceSheet } from '../liabilities'
 import {
   accountBaseValue,
   accountLabel,
+  allocationCategory,
   breakdown,
   CATEGORIES,
   COMMON_CURRENCIES,
@@ -176,7 +177,7 @@ export function DemoPreview({ data, onExit }: Props) {
   const now = data.updatedAt ?? calendarNow
   const sheet = balanceSheet(data, now)
   const trendPoints = totalPoints(data, now)
-  const categorySlices = colorize(breakdown(data, (a) => a.category).slices, CATEGORIES)
+  const categorySlices = colorize(breakdown(data, allocationCategory).slices, CATEGORIES)
   const currencySlices = colorize(breakdown(data, (_, p) => p.currency).slices, COMMON_CURRENCIES)
   const bankPending = (data.bankTransactions ?? []).filter(
     (t) => classifyBankTransaction(t, data.bankCategoryRules ?? []).kind === 'pending',

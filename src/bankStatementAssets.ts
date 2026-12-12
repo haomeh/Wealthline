@@ -1,4 +1,4 @@
-import { accountIdentity, accountLabel, newId, type Account, type Position, type WealthData } from './model'
+import { accountIdentity, accountLabel, allocationCategory, newId, type Account, type Position, type WealthData } from './model'
 import type { BankTransactionAccount } from './bankTransactions'
 import { localDate } from './history'
 import { historyCatalog, instrumentKey, parseQuantityDays, validDate, validatePastDate, type QuantityEntry, type QuantityDay } from './quantityHistory'
@@ -91,7 +91,7 @@ export function importStatementBalances(data:WealthData,candidates:readonly Stat
   if(previousIds.size>1||(asset&&previous&&asset.id!==previous.accountId))throw new Error('既有帳單的歷史帳戶與資產帳戶不同，請先核對歷史帳戶後再匯入餘額。')
   const accountId=asset?.id??previous?.accountId??candidate.ledgerAccountId
   const record=parseBankStatementBalances([{...candidate,id:crypto.randomUUID(),accountId}],data.bankTransactionAccounts??[])[0]
-  const entry:QuantityEntry={accountId,account:asset?.name??identity.name,category:asset?.category??'現金與外幣活存',country:identity.country,type:'cash',symbol:'',currency:candidate.currency,quantity:candidate.quantity}
+  const entry:QuantityEntry={accountId,account:asset?.name??identity.name,category:asset?allocationCategory(asset,{type:'cash'}):'現金與外幣活存',country:identity.country,type:'cash',symbol:'',currency:candidate.currency,quantity:candidate.quantity}
   const valueKey=JSON.stringify([identity.label,candidate.date,candidate.currency])
   if(values.has(valueKey)&&values.get(valueKey)!==candidate.quantity)throw new Error('同日同銀行幣別的帳單餘額不一致，請分批匯入並核對。')
   values.set(valueKey,candidate.quantity)

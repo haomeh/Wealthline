@@ -1,5 +1,5 @@
 import { dataVersion } from './dataVersion'
-import type { WealthData, Position } from './model'
+import { allocationCategory, type WealthData, type Position } from './model'
 import type { Snapshot } from './history'
 import { localDate } from './history'
 import { fetchHistory, fxSymbol, type PriceHistory } from './priceHistory'
@@ -63,9 +63,9 @@ export function historyCatalog(data: WealthData): HistoricalInstrument[] {
   for (const day of data.history.quantityDays ?? []) for (const e of [...day.entries,...(day.completion?.entries ?? [])]) add(e)
   for (const c of data.history.changes) {
     const account = data.accounts.find(a => a.id === c.accountId)
-    add({ accountId: c.accountId, account: account?.name ?? c.account, category: account?.category ?? '未分類', country: account?.country ?? 'GLOBAL', type: c.type, symbol: c.type === 'cash' ? '' : c.symbol.toUpperCase(), currency: c.currency })
+    add({ accountId: c.accountId, account: account?.name ?? c.account, category: account ? allocationCategory(account, c) : '未分類', country: account?.country ?? 'GLOBAL', type: c.type, symbol: c.type === 'cash' ? '' : c.symbol.toUpperCase(), currency: c.currency })
   }
-  for (const a of data.accounts) for (const p of a.positions) add({ accountId: a.id, account: a.name, category: a.category, country: a.country, type: p.type, symbol: p.type === 'cash' ? '' : p.symbol.toUpperCase(), currency: p.currency })
+  for (const a of data.accounts) for (const p of a.positions) add({ accountId: a.id, account: a.name, category: allocationCategory(a, p), country: a.country, type: p.type, symbol: p.type === 'cash' ? '' : p.symbol.toUpperCase(), currency: p.currency })
   return [...all.values()].sort((a, b) => a.account.localeCompare(b.account) || a.symbol.localeCompare(b.symbol) || a.currency.localeCompare(b.currency))
 }
 export function entriesForDate(data: WealthData, date: string): QuantityEntry[] {

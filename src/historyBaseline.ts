@@ -1,4 +1,4 @@
-import type { WealthData } from './model'
+import { allocationCategory, type WealthData } from './model'
 import { resolveCompletion } from './holdingPeriods'
 import { localDate } from './history'
 import { applyQuantityDay, instrumentKey, parseQuantityDays, validatePastDate, type CompleteInventory, type QuantityDay, type QuantityEntry } from './quantityHistory'
@@ -19,7 +19,7 @@ export function quantityOnly(e:QuantityEntry):QuantityEntry {
 export function quantityBaselines(data:WealthData,now=new Date().toISOString()):QuantityBaseline[] {
   const current=new Map<string,QuantityEntry>()
   for(const a of data.accounts) for(const p of a.positions) {
-    const e:QuantityEntry={accountId:a.id,account:a.name,category:a.category,country:a.country,type:p.type,symbol:p.type==='cash'?'':p.symbol.toUpperCase(),currency:p.currency,quantity:p.quantity}
+    const e:QuantityEntry={accountId:a.id,account:a.name,category:allocationCategory(a,p),country:a.country,type:p.type,symbol:p.type==='cash'?'':p.symbol.toUpperCase(),currency:p.currency,quantity:p.quantity}
     const key=instrumentKey(e), previous=current.get(key)
     if(previous) e.quantity=previous.quantity===null || !Number.isFinite(p.quantity) ? null : previous.quantity+p.quantity
     current.set(key,e)

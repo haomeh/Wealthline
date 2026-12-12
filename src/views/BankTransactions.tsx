@@ -21,6 +21,7 @@ import { ActionIcon } from './ActionIcon'
 import { DetailRecord, type RecordProps } from './DetailRecord'
 import { QuickClassify, QuickClassifyCallout } from './QuickClassify'
 import { TransactionCalendar, type CalendarEntry } from './TransactionCalendar'
+import { useCalendarViewMode } from './useCalendarViewMode'
 
 // Drive: the transactions loaded when earlier quarters are not (driveStore.ts ledgerScope), with
 // the state of a load ('loading' or a failure's message) and the actions that load more.
@@ -42,7 +43,7 @@ export function BankTransactions({data,onChange,busy,passwordScope,historyReady=
  const [opened,setOpened]=useState(false),importing=routed??opened,setImporting=onImporting??setOpened
  const [editing,setEditing]=useState<BankTransaction|null>(()=>data.bankTransactions?.find(e=>e.id===recordId)??null),[managingPasswords,setManagingPasswords]=useState(false),[ruleEditor,setRuleEditor]=useState<{index?:number;rule?:BankCategoryRule}|null>(null)
  const [label,setLabel]=useState(''),[bank,setBank]=useState(''),[message,setMessage]=useState(''),[accountFilter,setAccountFilter]=useState(''),[currencyFilter,setCurrencyFilter]=useState(''),[monthFilter,setMonthFilter]=useState(''),[kindFilter,setKindFilter]=useState<''|'pending'|'classified'>(''),[search,setSearch]=useState('')
- const [page,setPage]=useState(0),[adding,setAdding]=useState(false),[quick,setQuick]=useState(false),[viewMode,setViewMode]=useState<'list'|'calendar'>('list')
+ const [page,setPage]=useState(0),[adding,setAdding]=useState(false),[quick,setQuick]=useState(false)
  // An account to delete once every quarter is loaded, which shows whether any record still uses it.
  const [removing,setRemoving]=useState<string|null>(null)
  const ledgerError=ledger?.status&&ledger.status!=='loading'?ledger.status:''
@@ -60,6 +61,7 @@ export function BankTransactions({data,onChange,busy,passwordScope,historyReady=
  useEffect(()=>{if(monthUnloaded)latest.current.loadMonth?.(monthFilter)},[monthUnloaded,monthFilter])
  const accountLabels=useMemo(()=>new Map(displayAccounts.map(a=>[a.id,a.label])),[displayAccounts])
  const searchTerm=search.trim().toLowerCase()
+ const {viewMode,selectMode:setViewMode}=useCalendarViewMode('wealthline.bank.viewMode',searchTerm.length>0)
  const filtered=useMemo(()=>(data.bankTransactions??[]).filter(r=>(!accountFilter||r.accountId===accountFilter)&&(!currencyFilter||r.currency===currencyFilter)&&(!monthFilter||r.date.startsWith(monthFilter))&&(!kindFilter||pendingIds.has(r.id)===(kindFilter==='pending'))&&(!searchTerm||r.description.toLowerCase().includes(searchTerm)||(accountLabels.get(r.accountId)??'').toLowerCase().includes(searchTerm)||r.date.includes(searchTerm)||r.currency.toLowerCase().includes(searchTerm)||String(r.amount).includes(searchTerm))).sort((a,b)=>b.date.localeCompare(a.date)),[data.bankTransactions,accountFilter,currencyFilter,monthFilter,kindFilter,pendingIds,searchTerm,accountLabels])
  const filteredPending=useMemo(()=>filtered.filter(r=>pendingIds.has(r.id)).length,[filtered,pendingIds])
  const filteredById=useMemo(()=>new Map(filtered.map(r=>[r.id,r])),[filtered])
@@ -160,9 +162,14 @@ export function BankTransactions({data,onChange,busy,passwordScope,historyReady=
   {monthRows.map(row=><BankRecord key={row.id} row={row} date={row.date} account={accountLabels.get(row.accountId)??'未辨識帳戶'} rules={rules} busy={busy} revealed={revealed===row.id} onReveal={open=>setRevealed(open?row.id:null)} onEdit={()=>setEditing(row)} onRule={()=>editRule(row)}/>)}
  </section>})}</div>{ledger&&hasEarlier(ledger)&&!monthFilter&&currentPage+1===pageCount&&<LoadEarlier ledger={ledger}/>}{pager}</>}</section>
  <section className="panel bank-settings" aria-label="銀行流水設定">
+ <details className="tx-cal-disclosure">
+ <summary className="tx-cal-disclosure-summary"><span>分類規則、流水帳戶與帳單密碼</span><span className="muted small">{[`${rules.length} 條規則`,`${accounts.length} 個帳戶`,passwordScope?(passwords.length?`${passwords.length} 組密碼`:'未設密碼'):''].filter(Boolean).join(' · ')}</span></summary>
+ <div className="tx-cal-disclosure-body">
  <BankCategoryRules rules={rules} busy={busy} onEdit={index=>setRuleEditor(index===undefined?{}:{index,rule:rules[index]})} onRemove={index=>change({rules:(latest.current.data.bankCategoryRules??[]).filter((_,i)=>i!==index)})}/>
  <details className="bank-setting bank-accounts" open={!accounts.length}><summary><span>流水帳戶</span><span className="muted small">{accounts.length} 個</span></summary><p className="muted small">每筆流水屬於一個帳戶，用來篩選和標示來源，與資產頁的帳戶分開。匯入帳單時會自動建立；只有手動記帳的銀行才需要在這裡新增。{ledger&&`筆數只算 ${monthLabel(ledger.from)}起已載入的流水；刪除帳戶前會先載入全部流水確認。`}</p><ul>{displayAccounts.map(a=><AccountLabel key={`${a.id}:${a.label}`} account={a} automatic={!!bankStatementIdentity(a.bank)} count={rowCounts.get(a.id)??0} partial={!!ledger} referenced={rowCounts.has(a.id)||!!data.bankStatementBalances?.some(b=>b.ledgerAccountId===a.id)} busy={busy||removing!==null} onRename={label=>{try{change({accounts:(latest.current.data.bankTransactionAccounts??[]).map(v=>v.id===a.id?{...v,label:protectBankText(label)}:v)})}catch{setMessage('標籤無效，未修改帳戶。')}}} onRemove={()=>{if(!ledger)return removeAccount(a.id);setRemoving(a.id);setMessage('正在載入全部流水，確認沒有流水使用這個帳戶後就會刪除…');ledger.onLoadAll()}}/>)}</ul>{accounts.length&&!adding?<button className="bank-account-add-open" disabled={busy} onClick={()=>setAdding(true)}>＋ 新增帳戶</button>:<form className="bank-account-add" onSubmit={e=>{e.preventDefault();if(busy)return;try{change({accounts:[...(latest.current.data.bankTransactionAccounts??[]),{id:crypto.randomUUID(),label:protectBankText(label),bank:protectBankText(bank)}]});setLabel('');setBank('');setAdding(false);setMessage('已新增流水帳戶；請儲存變更。')}catch{setMessage('請填寫有效的帳戶標籤及銀行名稱。')}}}><label className="field"><span>帳戶標籤（不用完整帳號）</span><input aria-label="帳戶標籤" maxLength={100} required disabled={busy} value={label} onChange={e=>setLabel(e.target.value)}/></label><label className="field"><span>銀行名稱</span><input aria-label="銀行名稱" maxLength={100} required disabled={busy} value={bank} onChange={e=>setBank(e.target.value)}/></label><button disabled={busy}>新增流水帳戶</button>{!!accounts.length&&<button type="button" onClick={()=>setAdding(false)}>取消</button>}</form>}{(!accounts.length||adding)&&<p className="muted small">{BANK_TEXT_NOTICE}</p>}</details>
  {passwordScope && <div className="bank-setting bank-passwords"><span>帳單密碼</span><span className="muted small">{passwords.length?`${passwords.length} 組`:'未設定'}</span><button disabled={busy} onClick={()=>setManagingPasswords(true)}>管理帳單密碼</button></div>}
+ </div>
+ </details>
  </section></div>
 }
 // The width below which rows hide their buttons until swiped (index.css); unknown counts as narrow.

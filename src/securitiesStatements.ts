@@ -1,6 +1,6 @@
 import type { BankPage, PositionedItem } from './bankStatements/common'
 import { localDate } from './history'
-import type { Account, WealthData } from './model'
+import { allocationCategory, type Account, type WealthData } from './model'
 import { applyQuantityDay, historyCatalog, instrumentKey, parseQuantityDays, validDate, type QuantityDay, type QuantityEntry } from './quantityHistory'
 
 // Securities account statements (持倉、現金、成交、現金異動). Pure and synchronous over the same positioned pages
@@ -682,7 +682,7 @@ export function latestSecuritiesAccountDate(data: WealthData, account: Account):
  */
 export function importSecuritiesHistory(
   data: WealthData,
-  account: Pick<Account, 'id' | 'name' | 'category' | 'country' | 'positions'>,
+  account: Pick<Account, 'id' | 'name' | 'category' | 'country' | 'positions'> & Partial<Pick<Account, 'kind'>>,
   statement: SecuritiesStatementResult,
   now = new Date().toISOString(),
 ): WealthData {
@@ -692,10 +692,12 @@ export function importSecuritiesHistory(
   if (!items.length) return data
 
   const country = account.country || (statement.broker === '台新證券' ? 'TW' : 'SG')
+  const categoryFor = (p: { type: 'cash' | 'holding' }) =>
+    account.kind ? allocationCategory({ kind: account.kind, category: account.category }, p) : account.category
   const statementEntries: QuantityEntry[] = items.map((item) => ({
     accountId: account.id,
     account: account.name,
-    category: account.category,
+    category: categoryFor(item),
     country,
     type: item.type,
     symbol: item.type === 'cash' ? '' : item.symbol.toUpperCase(),
@@ -716,7 +718,7 @@ export function importSecuritiesHistory(
     addZero({
       accountId: account.id,
       account: account.name,
-      category: account.category,
+      category: categoryFor(p),
       country,
       type: p.type,
       symbol: p.type === 'cash' ? '' : p.symbol.toUpperCase(),

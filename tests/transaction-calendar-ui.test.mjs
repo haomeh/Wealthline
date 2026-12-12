@@ -17,6 +17,7 @@ before(async () => {
     'Event',
     'MouseEvent',
     'KeyboardEvent',
+    'localStorage',
   ]) {
     globalThis[key] = dom.window[key]
   }
@@ -39,6 +40,7 @@ before(async () => {
 afterEach(async () => {
   if (root) await act(() => root.unmount())
   root = null
+  localStorage.clear()
 })
 
 after(async () => {
@@ -77,7 +79,7 @@ const setControlValue = async (ariaLabel, value) => {
   await flush()
 }
 
-test('BankTransactions preserves default list and filters, supports calendar drill-down, cross-year nav, multi-currency, and pending counts', async () => {
+test('BankTransactions defaults to calendar at latest month, collapses secondary tools, and supports drill-down, cross-year nav, multi-currency, and pending counts', async () => {
   const data = {
     ...model.emptyData(),
     version: 13,
@@ -94,17 +96,16 @@ test('BankTransactions preserves default list and filters, supports calendar dri
   await act(() => root.render(createElement(BankTransactions, { data, onChange: () => {}, busy: false })))
   await flush()
 
-  // Default is list view
-  assert.ok(document.querySelector('.bank-records'))
-  assert.equal(document.querySelector('.tx-cal'), null)
-
-  // Switch to calendar view
-  await clickButton('日曆')
+  // Default is calendar view at latest transaction month 2026-01, with import reachable and secondary tools collapsed
   assert.ok(document.querySelector('.tx-cal'))
   assert.equal(document.querySelector('.bank-records'), null)
+  assert.ok([...document.querySelectorAll('button')].some((b) => b.textContent?.trim() === '匯入銀行帳單'))
+  const disclosure = document.querySelector('.bank-settings .tx-cal-disclosure')
+  assert.ok(disclosure)
+  assert.equal(disclosure.open, false)
   assert.ok(document.querySelector('[aria-label="流水幣別篩選"]'))
 
-  // Opens on latest month 2026-01; TWD and USD totals are kept separate
+  // TWD and USD totals are kept separate
   const totalsText = document.querySelector('.tx-cal-totals').textContent
   assert.match(totalsText, /TWD\+50,000/)
   assert.match(totalsText, /TWD−1,200/)
@@ -127,13 +128,11 @@ test('BankTransactions preserves default list and filters, supports calendar dri
   assert.equal(document.querySelector('.tx-cal-detail'), null)
 
   // Cross-year navigation: 2026-01 -> 上一期 -> 2025-12
-  await setControlValue('流水月份篩選', '2026-01')
   await clickAria('上一期')
-  assert.equal(document.querySelector('[aria-label="流水月份篩選"]').value, '')
   assert.match(document.querySelector('.tx-cal-crumb').textContent, /2025 年.*12 月/)
   assert.match(document.querySelector('.tx-cal-totals').textContent, /TWD−3,000/)
 
-  // Drill up to 2025 months -> years -> 2026 -> 1月
+  // Drill up to 2025 months -> years
   await clickButton('2025 年')
   assert.equal(document.querySelectorAll('.tx-cal-cell').length, 12)
   await clickButton('歷年')
@@ -171,7 +170,6 @@ test('BankTransactions calendar distinguishes unloaded months vs empty months', 
   await act(() => root.render(createElement(BankTransactions, { data, onChange: () => {}, busy: false, ledger })))
   await flush()
 
-  await clickButton('日曆')
   await clickButton('2026 年')
 
   // 2026-02 is unloaded; 2026-01 is genuinely empty
@@ -197,7 +195,7 @@ test('BankTransactions calendar distinguishes unloaded months vs empty months', 
   assert.match(document.querySelector('.tx-cal-detail').textContent, /2026 年 2 月尚未載入/)
 })
 
-test('Expenses preserves default list and search, and calendar separates card purchase, refund, transfer, and pending', async () => {
+test('Expenses defaults to calendar, collapses secondary tools, and separates card purchase, refund, transfer, and pending', async () => {
   const data = {
     ...model.emptyData(),
     version: 13,
@@ -213,13 +211,11 @@ test('Expenses preserves default list and search, and calendar separates card pu
   await act(() => root.render(createElement(Expenses, { data, onChange: () => {}, busy: false })))
   await flush()
 
-  // Default list view
-  assert.ok(document.querySelector('.expense-records'))
-  assert.equal(document.querySelector('.tx-cal'), null)
-
-  // Switch to calendar
-  await clickButton('日曆')
+  // Default is calendar view, import reachable, secondary tools collapsed
   assert.ok(document.querySelector('.tx-cal'))
+  assert.equal(document.querySelector('.expense-records'), null)
+  assert.ok([...document.querySelectorAll('button')].some((b) => b.textContent?.trim() === '匯入信用卡帳單'))
+  assert.equal(document.querySelector('.expenses-page .tx-cal-disclosure').open, false)
 
   // Purchase = 650, Refund = 200, Net spending = 450 (transfer 1000 excluded from totals, included in 4 筆)
   const totalsText = document.querySelector('.tx-cal-totals').textContent
@@ -229,8 +225,60 @@ test('Expenses preserves default list and search, and calendar separates card pu
   assert.match(document.querySelector('.tx-cal-legend').textContent, /待分類 1 筆/)
   assert.match(document.querySelector('.tx-cal-legend').textContent, /共 4 筆/)
 
-  // Search filters calendar records
+  // Search temporarily shows list, then clearing search restores calendar
   await setControlValue('搜尋信用卡消費', 'Starbucks')
-  assert.match(document.querySelector('.tx-cal-legend').textContent, /共 1 筆/)
-  assert.match(document.querySelector('.tx-cal-totals').textContent, /消費.*TWD−150/)
+  assert.ok(document.querySelector('.expense-records'))
+  assert.equal(document.querySelector('.tx-cal'), null)
+  await setControlValue('搜尋信用卡消費', '')
+  assert.ok(document.querySelector('.tx-cal'))
+  assert.equal(document.querySelector('.expense-records'), null)
+})
+
+test('explicit list/calendar preference persists per page independently and record deep links still open editor', async () => {
+  const data = {
+    ...model.emptyData(),
+    version: 13,
+    bankTransactionAccounts: [{ id: 'acc-1', label: '台新活存', bank: '台新銀行' }],
+    bankTransactions: [
+      { id: 'b1', accountId: 'acc-1', date: '2026-01-10', description: '薪資入帳', currency: 'TWD', direction: 'credit', amount: 50000, classification: { kind: 'income', category: '薪資' } },
+    ],
+    expenses: [
+      { id: 'e1', date: '2026-06-10', description: 'Starbucks', amount: 150, currency: 'TWD', card: '台新卡' },
+    ],
+  }
+
+  // Switch BankTransactions to explicit list, remount both pages: Bank remembers list, Expenses stays calendar
+  root = createRoot(document.getElementById('root'))
+  await act(() => root.render(createElement(BankTransactions, { data, onChange: () => {}, busy: false })))
+  await flush()
+  await clickButton('清單')
+  assert.ok(document.querySelector('.bank-records'))
+  await act(() => root.unmount())
+
+  root = createRoot(document.getElementById('root'))
+  await act(() => root.render(createElement(BankTransactions, { data, onChange: () => {}, busy: false })))
+  await flush()
+  assert.ok(document.querySelector('.bank-records'))
+  assert.equal(document.querySelector('.tx-cal'), null)
+  await act(() => root.unmount())
+
+  root = createRoot(document.getElementById('root'))
+  await act(() => root.render(createElement(Expenses, { data, onChange: () => {}, busy: false })))
+  await flush()
+  assert.ok(document.querySelector('.tx-cal'))
+  assert.equal(document.querySelector('.expense-records'), null)
+  await act(() => root.unmount())
+
+  // Record deep link opens editor immediately
+  root = createRoot(document.getElementById('root'))
+  await act(() => root.render(createElement(BankTransactions, { data, onChange: () => {}, busy: false, recordId: 'b1' })))
+  await flush()
+  assert.ok(document.querySelector('[aria-label="流水摘要"]'))
+  await act(() => root.unmount())
+
+  root = createRoot(document.getElementById('root'))
+  await act(() => root.render(createElement(Expenses, { data, onChange: () => {}, busy: false, recordId: 'e1' })))
+  await flush()
+  assert.match(document.body.textContent, /編輯消費明細/)
+  assert.ok([...document.querySelectorAll('input')].some((el) => el.value === 'Starbucks'))
 })

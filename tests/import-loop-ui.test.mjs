@@ -199,6 +199,7 @@ test('App imports card CSV, updates separate badges, saves from completion, and 
   assert.equal(window.location.pathname, '/cashflow/import')
   await act(() => button('分類信用卡消費（1 筆）').click())
   await settle(() => window.location.pathname === '/expenses' && !document.querySelector('.statement-batch'))
+  await act(() => button('清單').click())
   assert.match(document.querySelector('main').textContent, /ZZZ merchant/)
 })
 

@@ -119,6 +119,7 @@ test('the expense page waits for the transaction parts before it shows', async (
   assert.equal(button('匯入信用卡帳單'), undefined, 'the page itself is not shown yet')
   await drive.release('ledger')
   assert.doesNotMatch(main(), /正在載入/)
+  await click(button('清單'))
   assert.match(main(), /Coffee shop/)
 })
 
@@ -147,6 +148,7 @@ test('bank records show before earlier years are loaded, and import waits for ba
   const drive = await splitDrive()
   drive.hold('history')
   await open('/bank-transactions')
+  await click(button('清單'))
   assert.doesNotMatch(main(), /正在載入往年歷史/)
   assert.match(main(), /Salary transfer/)
   assert.ok(!drive.reads.some(name=>name.startsWith('history-')))
@@ -191,6 +193,7 @@ test('cashflow loads summary-backed ledger details and month navigation reaches 
   assert.equal(document.querySelectorAll('.bank-record').length, 20)
   await click(button('前往銀行流水頁編輯 →'))
   assert.equal(window.location.pathname, '/bank-transactions')
+  await click(button('清單'))
   assert.equal(document.querySelectorAll('.bank-record').length, 100)
   await click(button('銀行流水下一頁'))
   assert.equal(document.querySelectorAll('.bank-record').length, 20)
@@ -350,6 +353,7 @@ const partReads = (drive, name) => drive.reads.filter((n) => n === name).length
 test('the bank page shows the last three months first and loads an earlier quarter when the list end is reached', () => withObserver(async () => {
   const drive = await splitDrive(quarterly())
   await open('/bank-transactions')
+  await click(button('清單'))
   const recent = [partOf(monthsAgo(0)), partOf(monthsAgo(1))]
   assert.ok(ledgerReads(drive).every((name) => name >= partOf(monthsAgo(2))), ledgerReads(drive).join())
   assert.ok(recent.every((name) => ledgerReads(drive).includes(name)))
@@ -378,6 +382,7 @@ test('the bank page shows the last three months first and loads an earlier quart
 test('a filter that leaves the list end on screen keeps loading earlier quarters until it fills or none are left', () => withObserver(async () => {
   const drive = await splitDrive(quarterly())
   await open('/bank-transactions')
+  await click(button('清單'))
   const filter = document.querySelector('[aria-label="流水帳戶篩選"]')
   await act(() => {
     Object.getOwnPropertyDescriptor(dom.window.HTMLSelectElement.prototype, 'value').set.call(filter, 'old')
@@ -396,6 +401,7 @@ test('a filter that leaves the list end on screen keeps loading earlier quarters
 test('choosing a month not loaded yet reads only that month\'s quarter', () => withObserver(async () => {
   const drive = await splitDrive(quarterly())
   await open('/bank-transactions')
+  await click(button('清單'))
   const older = monthsAgo(15).slice(0, 7)
   const select = document.querySelector('[aria-label="流水月份篩選"]')
   assert.ok([...select.options].some((o) => o.value === older), 'the month list includes months not loaded')
@@ -417,6 +423,7 @@ test('choosing a month not loaded yet reads only that month\'s quarter', () => w
 test('a failed load of an earlier quarter shows why and loads again only on 重試', () => withObserver(async () => {
   const drive = await splitDrive(quarterly())
   await open('/bank-transactions')
+  await click(button('清單'))
   const half = partOf(monthsAgo(6))
   const working = globalThis.fetch
   let failing = true
@@ -460,6 +467,7 @@ test('importing a bank statement first loads every quarter, to find duplicates a
   assert.ok(document.querySelector('.bank-import form'))
   assert.ok(ledgerReads(drive).includes(partOf(monthsAgo(15))))
   await click(button('取消匯入'))
+  await click(button('清單'))
   assert.match(main(), /Row older/)
 })
 
@@ -523,6 +531,7 @@ test('a bank import opened by its URL loads every quarter and the balance histor
   assert.ok(drive.reads.some((name) => name.startsWith('history-')))
   await click(button('取消匯入'))
   assert.equal(window.location.pathname, '/bank-transactions')
+  await click(button('清單'))
   assert.match(main(), /Row older/)
 })
 
@@ -540,6 +549,7 @@ test('the import buttons of the two pages open the same import entry, and cancel
   assert.equal(window.location.pathname, '/cashflow/import')
   await click(button('取消匯入'))
   assert.equal(window.location.pathname, '/expenses')
+  await click(button('清單'))
   assert.match(main(), /Coffee shop/)
 })
 

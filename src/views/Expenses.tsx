@@ -8,6 +8,7 @@ import { RecordMoney } from './RecordMoney'
 import { ActionIcon } from './ActionIcon'
 import { QuickClassify, QuickClassifyCallout } from './QuickClassify'
 import { TransactionCalendar, type CalendarEntry } from './TransactionCalendar'
+import { useCalendarViewMode } from './useCalendarViewMode'
 import { CsvGuide } from './CsvGuide'
 import { fmt } from '../format'
 import { dataVersion } from '../dataVersion'
@@ -38,11 +39,11 @@ export function Expenses({data,onChange,busy,passwordScope,recordId,returnTo,imp
   const [ruleExpense,setRuleExpense] = useState<{expense:Expense;index?:number}|null>(null)
   const [quick,setQuick] = useState(false)
   const [search,setSearch] = useState('')
-  const [viewMode,setViewMode] = useState<'list'|'calendar'>('list')
+  const query = search.trim().toLowerCase()
+  const {viewMode,selectMode:setViewMode} = useCalendarViewMode('wealthline.expenses.viewMode', query.length > 0)
   const expenses = data.expenses ?? []
   const rules = data.expenseCategoryRules ?? []
   const passwords = data.statementPasswords ?? []
-  const query = search.trim().toLowerCase()
   const filteredExpenses = useMemo(() => {
     const list = data.expenses ?? []
     const activeRules = data.expenseCategoryRules ?? []
@@ -103,8 +104,6 @@ export function Expenses({data,onChange,busy,passwordScope,recordId,returnTo,imp
   return <div className="expenses-page">{returnLink}{missingRecord}
     {ruleDialog}{passwordDialog}
     <div className="page-head"><div><h2>信用卡消費</h2><p className="muted">從信用卡帳單匯入的每筆消費。只用來看花費，不會扣除資產或改變負債。</p></div><button className="primary" disabled={busy} onClick={()=>{setMessage('');if(onOpenImport)onOpenImport();else setImporting(true)}}>匯入信用卡帳單</button></div>
-    {passwordScope && <div className="statement-password-summary"><span className="muted small">帳單密碼 · {passwords.length?`${passwords.length} 組設定`:'可設定後自動套用'}</span><button disabled={busy} onClick={()=>setManagingPasswords(true)}>管理帳單密碼</button></div>}
-    <ExpenseCategoryRules rules={rules} busy={busy} onChange={expenseCategoryRules=>onChange({...data,version:dataVersion(data, {minimumVersion:11}),expenseCategoryRules})}/>
     {message && <p role="status" className="notice">{message}</p>}
     {!expenses.length ? <section className="panel empty"><p>還沒有消費紀錄。按「匯入信用卡帳單」選擇 PDF 或 CSV 帳單，確認後就會列在這裡。</p></section> : <section className="panel">
       <div className="panel-head">
@@ -126,6 +125,23 @@ export function Expenses({data,onChange,busy,passwordScope,recordId,returnTo,imp
         return <button type="button" disabled={busy} title="編輯消費" aria-label={`編輯消費 ${exp.date} ${exp.description}`} onClick={()=>setEditing(exp)}><ActionIcon name="edit"/></button>
       }}/> : !filteredExpenses.length ? <p className="empty">沒有符合搜尋的消費紀錄。</p> : <ExpenseRecords expenses={filteredExpenses} rules={rules} busy={busy} showCategory onEdit={setEditing} onRule={(expense,index)=>setRuleExpense({expense,index})} />}
     </section>}
+    <section className="panel bank-settings" aria-label="信用卡消費設定">
+      <details className="tx-cal-disclosure">
+        <summary className="tx-cal-disclosure-summary">
+          <span>分類規則與帳單密碼</span>
+          <span className="muted small">
+            {[
+              `${rules.length} 條規則`,
+              passwordScope ? (passwords.length ? `${passwords.length} 組密碼` : '未設密碼') : '',
+            ].filter(Boolean).join(' · ')}
+          </span>
+        </summary>
+        <div className="tx-cal-disclosure-body">
+          {passwordScope && <div className="statement-password-summary"><span className="muted small">帳單密碼 · {passwords.length?`${passwords.length} 組設定`:'可設定後自動套用'}</span><button disabled={busy} onClick={()=>setManagingPasswords(true)}>管理帳單密碼</button></div>}
+          <ExpenseCategoryRules rules={rules} busy={busy} onChange={expenseCategoryRules=>onChange({...data,version:dataVersion(data, {minimumVersion:11}),expenseCategoryRules})}/>
+        </div>
+      </details>
+    </section>
   </div>
 }
 

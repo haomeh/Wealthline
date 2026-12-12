@@ -1,5 +1,53 @@
 /* Scoped styles for TransactionCalendar (light/dark via base.css tokens). */
 
+.tx-cal-disclosure {
+  width: 100%;
+}
+
+.tx-cal-disclosure-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  flex-wrap: wrap;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 600;
+  color: var(--ink);
+  padding: 2px 0;
+}
+
+.tx-cal-disclosure-summary::-webkit-details-marker {
+  display: none;
+}
+
+.tx-cal-disclosure-summary::before {
+  content: '▸';
+  display: inline-block;
+  margin-right: 6px;
+  color: var(--ink-2);
+  transition: transform 0.15s;
+}
+
+.tx-cal-disclosure[open] > .tx-cal-disclosure-summary::before {
+  transform: rotate(90deg);
+}
+
+.tx-cal-disclosure-summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+
+.tx-cal-disclosure-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+}
+
 .tx-cal-mode {
   display: inline-flex;
   align-items: center;

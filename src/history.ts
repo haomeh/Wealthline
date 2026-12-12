@@ -7,7 +7,7 @@ import { validateBankLedger } from './bankTransactions'
 import { expandPeriodDays, parseHoldingPeriods, type HoldingPeriod } from './holdingPeriods'
 import { entryValue, instrumentKey, isUnrecordedPartialDay, parseQuantityDays, quantityPoint, validDate, type Filled, type QuantityDay, type HistoricalPoint } from './quantityHistory'
 import { balanceSheet, parseLiability, type Liability } from './liabilities'
-import { accountBaseValue, baseValue, type Account, type Position, type WealthData } from './model'
+import { accountBaseValue, allocationCategory, baseValue, type Account, type Position, type WealthData } from './model'
 import { captureValuation, parseValuation, type ValuationEvidence } from './valuationEvidence'
 
 export interface PositionState {
@@ -136,7 +136,10 @@ export function snapshotOf(data: WealthData, at: string): Snapshot {
   for (const a of data.accounts) {
     for (const p of a.positions) {
       const v = baseValue(data, p)
-      if (Number.isFinite(v)) categories[a.category] = (categories[a.category] ?? 0) + v
+      if (Number.isFinite(v)) {
+        const category = allocationCategory(a, p)
+        categories[category] = (categories[category] ?? 0) + v
+      }
     }
   }
   const accounts = data.accounts.map((a) => ({ id: a.id, name: a.name, value: accountBaseValue(data, a) }))
@@ -184,13 +187,22 @@ function upsert(snapshots: Snapshot[], s: Snapshot): Snapshot[] {
 function fillUnknownAccounts(points: HistoricalPoint[], days: Map<string, QuantityDay>, data: WealthData): HistoricalPoint[] {
   const snapshots = new Map(data.history.snapshots.map(s => [s.date, s]))
   const lastAccount = new Map<string, { value: number; date: string }>()
+  const lastAccountCategories = new Map<string, { date: string; total: number; categories: [string, number][] }>()
   const lastEntry = new Map<string, { value: number; date: string }>()
   const categoryOf = new Map(data.accounts.map(a => [a.id, a.category]))
+  const mixedAccounts = new Set(
+    data.accounts
+      .filter(a => new Set(a.positions.map(p => allocationCategory(a, p))).size > 1)
+      .map(a => a.id),
+  )
+  const sameTotal = (a: number, b: number) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(b))
+  const addSplit = (map: Map<string, number>, cat: string, v: number) => map.set(cat, (map.get(cat) ?? 0) + v)
   let previous: HistoricalPoint | undefined
   return points.map(point => {
     const day = days.get(point.date), original = snapshots.get(point.date)
     const sparse = !!day && !day.inventory && !day.completion && !!day.sparse
     const missing = sparse ? previous?.accounts.filter(a => a.value && !point.accounts.some(x => x.id === a.id)) ?? [] : []
+    const dayAccountCategories = new Map<string, [string, number][]>()
     let result = point
     if (day && (point.total === null || missing.length)) {
       const accounts = [...point.accounts]
@@ -203,10 +215,17 @@ function fillUnknownAccounts(points: HistoricalPoint[], days: Map<string, Quanti
       const known = accounts.map(a => {
         const entries = day.entries.filter(e => e.accountId === a.id)
         if (a.value !== null) {
-          for (const e of entries) addCategory(e.category, entryValue(e) ?? 0)
+          const split = new Map<string, number>()
+          let sum = 0
+          for (const e of entries) {
+            const v = entryValue(e) ?? 0
+            addCategory(e.category, v)
+            addSplit(split, e.category, v)
+            sum += v
+          }
+          if (entries.length && sameTotal(sum, a.value)) dayAccountCategories.set(a.id, [...split.entries()])
           return a
         }
-        const category = entries[0]?.category ?? categoryOf.get(a.id) ?? '未分類'
         const valued = entries.filter(e => entryValue(e) !== null)
         if (!valued.length) {
           // A quantity known but not priced (or not convertible across a split) is not "no record".
@@ -221,34 +240,83 @@ function fillUnknownAccounts(points: HistoricalPoint[], days: Map<string, Quanti
             : own.length && own.every(o => o.last?.date === from) ? own.map(o => ({ key: o.key, value: o.last!.value, date: from }))
             : own.length === 1 ? [{ key: own[0].key, value, date: from }] : []
           filled.push({ id: a.id, from, reason: unpriced ? 'no-quote' : 'no-record', ...(parts.length && { parts }) })
-          addCategory(category, value)
+          if (entries.length > 0) {
+            const entryCats = new Set(entries.map(e => e.category))
+            if (parts.length === entries.length && sameTotal(parts.reduce((s, p) => s + p.value, 0), value)) {
+              const split = new Map<string, number>()
+              entries.forEach((e, i) => {
+                addCategory(e.category, parts[i].value)
+                addSplit(split, e.category, parts[i].value)
+              })
+              dayAccountCategories.set(a.id, [...split.entries()])
+            } else if (entryCats.size === 1) {
+              addCategory(entries[0].category, value)
+              if (Number.isFinite(value)) dayAccountCategories.set(a.id, [[entries[0].category, value]])
+            } else {
+              addCategory('未分類', value)
+            }
+          } else {
+            const priorCats = lastAccountCategories.get(a.id)
+            if (priorCats && from === priorCats.date && sameTotal(priorCats.total, value)) {
+              for (const [cat, v] of priorCats.categories) addCategory(cat, v)
+              dayAccountCategories.set(a.id, priorCats.categories)
+            } else if (mixedAccounts.has(a.id) || (priorCats && priorCats.categories.length > 1)) {
+              addCategory('未分類', value)
+            } else {
+              const singleCat = categoryOf.get(a.id) ?? '未分類'
+              addCategory(singleCat, value)
+              if (Number.isFinite(value)) dayAccountCategories.set(a.id, [[singleCat, value]])
+            }
+          }
           return { ...a, value }
         }
         let value = 0, from: string | null = null
         const parts: { key: string; value: number; date: string }[] = []
+        const split = new Map<string, number>()
         for (const e of entries) {
           const v = entryValue(e)
-          if (v !== null) { value += v; addCategory(e.category, v); continue }
+          if (v !== null) { value += v; addCategory(e.category, v); addSplit(split, e.category, v); continue }
           const prior = lastEntry.get(instrumentKey(e))
           const carried = prior ? prior.value : e.quantity === null && !e.error ? 0 : NaN
           if (prior && (!from || prior.date > from)) from = prior.date
           if (carried) parts.push({ key: instrumentKey(e), value: carried, date: prior!.date })
           value += carried
           addCategory(e.category, carried)
+          if (Number.isFinite(carried)) addSplit(split, e.category, carried)
         }
+        if (Number.isFinite(value)) dayAccountCategories.set(a.id, [...split.entries()])
         filled.push({ id: a.id, from, reason: 'partial', ...(parts.length && { parts }) })
         return { ...a, value }
       })
       const total = known.reduce((sum, a) => sum + (a.value ?? 0), 0)
       if (filled.length && Number.isFinite(total)) result = { ...point, total, accounts: known, categories, filled, netWorth: point.liabilityTotal === null ? null : total - (point.liabilityTotal ?? 0) }
+    } else if (day) {
+      for (const a of result.accounts) {
+        if (a.value === null) continue
+        const entries = day.entries.filter(e => e.accountId === a.id)
+        if (!entries.length) continue
+        const split = new Map<string, number>()
+        let sum = 0
+        for (const e of entries) {
+          const v = entryValue(e)
+          if (v === null) { sum = NaN; break }
+          addSplit(split, e.category, v)
+          sum += v
+        }
+        if (sameTotal(sum, a.value)) dayAccountCategories.set(a.id, [...split.entries()])
+      }
     }
     // Carried values are not new evidence; same-day snapshots and partly known accounts are.
     const carried = new Set(result.filled?.filter(f => f.reason !== 'partial' && f.from !== result.date).map(f => f.id))
-    for (const a of result.accounts) if (a.value !== null && !carried.has(a.id)) lastAccount.set(a.id, { value: a.value, date: result.date })
+    for (const a of result.accounts) if (a.value !== null && !carried.has(a.id)) {
+      lastAccount.set(a.id, { value: a.value, date: result.date })
+      const cats = dayAccountCategories.get(a.id)
+      if (cats) lastAccountCategories.set(a.id, { date: result.date, total: a.value, categories: cats })
+    }
     for (const e of day?.entries ?? []) {
       const v = entryValue(e)
       if (v !== null) lastEntry.set(instrumentKey(e), { value: v, date: result.date })
-      categoryOf.set(e.accountId, categoryOf.get(e.accountId) ?? e.category)
+      if (!mixedAccounts.has(e.accountId)) categoryOf.set(e.accountId, categoryOf.get(e.accountId) ?? e.category)
     }
     previous = result
     return result

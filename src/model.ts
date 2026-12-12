@@ -49,6 +49,10 @@ export function defaultCategory(kind: AccountKind, country: string): string {
   return '其他'
 }
 
+/** Allocation category for a position: investment-account cash counts as 現金與外幣活存; holdings and bank accounts keep their account category. */
+export const allocationCategory = (a: Pick<Account, 'kind' | 'category'>, p: Pick<Position, 'type'>): string =>
+  a.kind === 'investment' && p.type === 'cash' ? '現金與外幣活存' : a.category
+
 // Currencies an account holds cash in, in the order they were added.
 export const cashCurrencies = (a: Account) => [...new Set(a.positions.filter((p) => p.type === 'cash').map((p) => p.currency))]
 
