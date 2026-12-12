@@ -5,12 +5,14 @@ import { ExpenseEditor } from './ExpenseEditor'
 import { ImportSteps, type QueuedImport } from './ImportSteps'
 import { DetailRecord } from './DetailRecord'
 import { RecordMoney } from './RecordMoney'
+import { ActionIcon } from './ActionIcon'
 import { QuickClassify, QuickClassifyCallout } from './QuickClassify'
+import { TransactionCalendar, type CalendarEntry } from './TransactionCalendar'
 import { CsvGuide } from './CsvGuide'
 import { fmt } from '../format'
 import { dataVersion } from '../dataVersion'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { mergeStatementExpenses, prepareExpenses, sha256, expenseCategory, CARD_CATEGORIES, cardCategoryOption, type ExpenseCategoryRule, type CardCategory, type Expense } from '../expenses'
+import { CARD_TRANSFER, mergeStatementExpenses, prepareExpenses, sha256, expenseCategory, CARD_CATEGORIES, cardCategoryOption, type ExpenseCategoryRule, type CardCategory, type Expense } from '../expenses'
 import { pdfFormatError } from '../bankStatementErrors'
 import { CSV_MAX_BYTES, CsvError, csvErrorText, decodeCsv, isCsvFile, readCardCsv } from '../csvImport'
 import { assertCreditCardFile, parseStatement, statementMetadata } from '../statements'
@@ -36,6 +38,7 @@ export function Expenses({data,onChange,busy,passwordScope,recordId,returnTo,imp
   const [ruleExpense,setRuleExpense] = useState<{expense:Expense;index?:number}|null>(null)
   const [quick,setQuick] = useState(false)
   const [search,setSearch] = useState('')
+  const [viewMode,setViewMode] = useState<'list'|'calendar'>('list')
   const expenses = data.expenses ?? []
   const rules = data.expenseCategoryRules ?? []
   const passwords = data.statementPasswords ?? []
@@ -53,6 +56,27 @@ export function Expenses({data,onChange,busy,passwordScope,recordId,returnTo,imp
     )
   }, [data.expenses, data.expenseCategoryRules, query])
   const unclassified = useMemo(()=>(data.expenses ?? []).filter(e=>expenseCategory(e,data.expenseCategoryRules ?? [])==='未分類').length,[data.expenses,data.expenseCategoryRules])
+  const filteredById = useMemo(()=>new Map(filteredExpenses.map(e=>[e.id,e])),[filteredExpenses])
+  const calendarEntries = useMemo<CalendarEntry[]>(()=>{
+    const activeRules = data.expenseCategoryRules ?? []
+    return filteredExpenses.map(e=>{
+      const category = expenseCategory(e, activeRules)
+      const isTransfer = category === CARD_TRANSFER
+      return {
+        id: e.id,
+        date: e.date,
+        description: e.description,
+        subtitle: e.card || '未命名卡片',
+        currency: e.currency,
+        inflow: e.amount < 0 ? Math.abs(e.amount) : 0,
+        outflow: e.amount > 0 ? e.amount : 0,
+        countsInTotals: !isTransfer,
+        isTransfer,
+        pending: category === '未分類',
+        categoryLabel: category,
+      }
+    })
+  },[filteredExpenses, data.expenseCategoryRules])
   const passwordSettings = usePasswordSettings({data,busy,onChange})
   const passwordDialog = managingPasswords && passwordScope && <StatementPasswordSettings scope={passwordScope} passwords={passwords} busy={busy} onClose={()=>setManagingPasswords(false)} {...passwordSettings}/>
 
@@ -83,14 +107,24 @@ export function Expenses({data,onChange,busy,passwordScope,recordId,returnTo,imp
     <ExpenseCategoryRules rules={rules} busy={busy} onChange={expenseCategoryRules=>onChange({...data,version:dataVersion(data, {minimumVersion:11}),expenseCategoryRules})}/>
     {message && <p role="status" className="notice">{message}</p>}
     {!expenses.length ? <section className="panel empty"><p>還沒有消費紀錄。按「匯入信用卡帳單」選擇 PDF 或 CSV 帳單，確認後就會列在這裡。</p></section> : <section className="panel">
-      <h3>{expenses.length} 筆交易</h3>
+      <div className="panel-head">
+        <h3>{expenses.length} 筆交易</h3>
+        <div className="tx-cal-mode" role="group" aria-label="信用卡消費檢視模式">
+          <button type="button" className={viewMode==='list'?'on':''} aria-pressed={viewMode==='list'} onClick={()=>setViewMode('list')}>清單</button>
+          <button type="button" className={viewMode==='calendar'?'on':''} aria-pressed={viewMode==='calendar'} onClick={()=>setViewMode('calendar')}>日曆</button>
+        </div>
+      </div>
       {unclassified>0 && <QuickClassifyCallout count={unclassified} what="筆消費未分類" busy={busy} onStart={()=>setQuick(true)}/>}
       {quick && <QuickClassify data={data} onChange={onChange} busy={busy} sources={['card']} onClose={()=>setQuick(false)}/>}
       <div className="bank-fields">
         <label className="field"><span>搜尋</span><input type="search" aria-label="搜尋信用卡消費" placeholder="商家、卡片、分類、日期或金額…" value={search} onChange={e=>setSearch(e.target.value)}/></label>
       </div>
       {query && <p className="bank-filter-summary"><span>{filteredExpenses.length} / {expenses.length} 筆符合搜尋</span><button type="button" className="link" onClick={()=>setSearch('')}>清除搜尋</button></p>}
-      {!filteredExpenses.length ? <p className="empty">沒有符合搜尋的消費紀錄。</p> : <ExpenseRecords expenses={filteredExpenses} rules={rules} busy={busy} showCategory onEdit={setEditing} onRule={(expense,index)=>setRuleExpense({expense,index})} />}
+      {viewMode==='calendar' ? <TransactionCalendar mode="card" entries={calendarEntries} renderRowActions={entry=>{
+        const exp = filteredById.get(entry.id)
+        if(!exp) return null
+        return <button type="button" disabled={busy} title="編輯消費" aria-label={`編輯消費 ${exp.date} ${exp.description}`} onClick={()=>setEditing(exp)}><ActionIcon name="edit"/></button>
+      }}/> : !filteredExpenses.length ? <p className="empty">沒有符合搜尋的消費紀錄。</p> : <ExpenseRecords expenses={filteredExpenses} rules={rules} busy={busy} showCategory onEdit={setEditing} onRule={(expense,index)=>setRuleExpense({expense,index})} />}
     </section>}
   </div>
 }
