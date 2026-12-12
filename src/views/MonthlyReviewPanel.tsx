@@ -1,9 +1,44 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { cashflowEntries, type CashflowSource } from '../cashflowEntries'
+import { useTwdCashflow } from '../cashflowPeriod'
 import type { LedgerReadiness } from '../cashflowQuery'
+import { fmt } from '../format'
+import { totalPoints } from '../history'
+import type { HistoricalPoint } from '../quantityHistory'
 import type { WealthData } from '../model'
 import { parseMonthlyReviews, type MonthlyReview } from '../monthlyReview'
 import { monthlyReviewState, reviewFingerprint, reviewSourceKey, reviewSources, type MonthlyReviewState } from '../monthlyReviewState'
+import './monthlyPolish.css'
+
+const COMPACT_QUERY = '(max-width: 560px)'
+const signTone = (value: number) => value > 0 ? 'up' : value < 0 ? 'down' : 'flat'
+const useCompactSummary = () => {
+  const [compact, setCompact] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.(COMPACT_QUERY).matches)
+  useEffect(() => {
+    const media = window.matchMedia?.(COMPACT_QUERY)
+    if (!media) return
+    const sync = () => setCompact(media.matches)
+    sync()
+    media.addEventListener?.('change', sync)
+    return () => media.removeEventListener?.('change', sync)
+  }, [])
+  return compact
+}
+
+const monthEndDate = (month: string) => {
+  const year = Number(month.slice(0, 4))
+  const mon = Number(month.slice(5, 7))
+  return `${month}-${String(new Date(year, mon, 0).getDate()).padStart(2, '0')}`
+}
+const signedAmount = (value: number) => `${value >= 0 ? '+' : '−'}${fmt(Math.abs(value), 0)}`
+const reliableMonthEndPoint = (points: HistoricalPoint[], month: string, today: string) => {
+  const end = monthEndDate(month)
+  if (month > today.slice(0, 7) || (month === today.slice(0, 7) && today < end)) return null
+  const point = points.find((p) => p.date === end)
+  if (!point || point.periodDerived || point.filled?.length || point.liabilityAssumed || point.liabilityEstimated) return null
+  if (point.total === null || point.netWorth == null || !Number.isFinite(point.netWorth)) return null
+  return point
+}
 
 export interface MonthlyReviewPanelProps {
   data: WealthData; month: string; today: string; readiness: LedgerReadiness
@@ -14,6 +49,7 @@ export interface MonthlyReviewPanelProps {
 }
 export function MonthlyReviewPanel(props: MonthlyReviewPanelProps) {
   const { data, month, today, readiness, busy, dirty, onChange, onUnclassified } = props
+  const compact = useCompactSummary()
   const review = useMemo(() => data.monthlyReviews?.find(r => r.month === month) ?? { month, expectedSources: [], confirmations: [] }, [data, month])
   const entries = useMemo(() => readiness === 'ready' ? cashflowEntries({expenses:data.expenses, expenseRules:data.expenseCategoryRules, bankTransactions:data.bankTransactions, bankRules:data.bankCategoryRules}) : [], [data, readiness])
   const labels = useMemo(() => Object.fromEntries((data.bankTransactionAccounts ?? []).map(a => [a.id, a.label])), [data])
@@ -67,9 +103,64 @@ export function MonthlyReviewPanel(props: MonthlyReviewPanelProps) {
   }
   const status = !state ? '正在檢查核對狀態…' : state.status === 'reviewed' ? state.currentMonth ? '截至目前已核對' : '已人工核對' : state.status === 'stale' ? '需重新核對' : state.status === 'in-progress' ? '核對中' : '未核對'
   const exceptions = state?.sources.filter(s => s.current).reduce((sum, s) => sum + s.unclassifiedCount, 0) ?? 0
+  const currentMonth = today.slice(0, 7)
+  const cashflowInput = useMemo(() => readiness === 'ready'
+    ? { expenses: data.expenses, expenseRules: data.expenseCategoryRules, bankTransactions: data.bankTransactions, bankRules: data.bankCategoryRules }
+    : {}, [data, readiness])
+  const currentFlow = useTwdCashflow(cashflowInput, month, 1, today)
+  const prevFlow = useTwdCashflow(cashflowInput, previousMonth, 1, today)
+  const currentReady = readiness === 'ready' && !currentFlow.loading && !currentFlow.error
+  const currentGroup = currentReady ? currentFlow.groups[0] : undefined
+  const prevReady = readiness === 'ready' && !prevFlow.loading && !prevFlow.error && prevFlow.rawGroups.length > 0
+  const prevGroup = prevReady ? prevFlow.groups[0] : undefined
+  const flowUnavailable = readiness === 'error' ? '明細載入失敗，無法取得' : readiness !== 'ready' ? '明細尚未載入，無法取得' : currentFlow.loading ? '正在換算匯率…' : currentFlow.error ? '匯率換算失敗，無法取得' : '本月無紀錄，無法取得'
+  const prevUnavailable = readiness !== 'ready' ? '上月明細待確認' : prevFlow.loading ? '上月匯率換算中…' : prevFlow.error ? '上月匯率失敗，無法比較' : '上月無紀錄，無法比較'
+  const savingsReason = readiness !== 'ready'
+    ? (readiness === 'error' ? '明細載入失敗，無法計算儲蓄率' : '明細載入後才能確認儲蓄率')
+    : month > currentMonth ? '未來月份尚不能計算儲蓄率'
+      : month === currentMonth ? '本月尚未結束，儲蓄率待月底核對'
+        : !state ? '核對狀態確認後再顯示儲蓄率'
+          : state.status !== 'reviewed' ? (state.status === 'stale' ? '資料已變動，請重新核對本月' : '尚未完成每月核對')
+            : !currentReady ? '金額與匯率確認後再顯示儲蓄率'
+              : !currentGroup || currentGroup.income <= 0 ? '本月收入須大於零才能計算儲蓄率' : null
+  const points = useMemo(() => totalPoints(data, `${today}T12:00:00`), [data, today])
+  const monthNetPoint = reliableMonthEndPoint(points, month, today)
+  const prevNetPoint = reliableMonthEndPoint(points, previousMonth, today)
+  const netWorthReason = month > currentMonth ? '未來月份無法取得' : month === currentMonth && today < monthEndDate(month) ? '本月尚未結束，尚無月底淨資產' : '缺乏月底淨資產紀錄，無法取得'
+  const netWorthDelta = monthNetPoint && prevNetPoint ? monthNetPoint.netWorth! - prevNetPoint.netWorth! : null
   return <section className="panel monthly-review" aria-label="每月核對">
     <div className="panel-head"><h3>{month} 每月核對</h3><span role="status">{readiness === 'error' ? '明細載入失敗，無法核對' : readiness !== 'ready' ? '明細尚未載入，無法核對' : status}{exceptions > 0 ? ` · 保留 ${exceptions} 筆未分類` : ''}{dirty ? ' · 待儲存' : ''}{busy ? ' · 儲存中' : ''}</span></div>
     <p className="muted small">人工核對只代表你已檢查預期來源；依已匯入紀錄，不代表完整月份。{month > today.slice(0, 7) ? '未來月份不能確認。' : ''}</p>
+    <section className="panel monthly-summary" aria-label="每月財務摘要">
+      <div className="panel-head"><h4>{month} 每月財務摘要</h4><span className="muted small">與 {previousMonth} 比較 · TWD</span></div>
+      <div className="tiles monthly-summary-tiles">
+        <div className="panel deep tile-stat monthly-networth-tile" aria-label="月底淨資產">
+          <span>月底淨資產</span>
+          <strong>{monthNetPoint ? fmt(monthNetPoint.netWorth!, 0) : '無法取得'}</strong>
+          <small className={netWorthDelta !== null ? 'monthly-delta monthly-delta-deep' : undefined} data-sign={netWorthDelta !== null ? signTone(netWorthDelta) : undefined}>{monthNetPoint ? (netWorthDelta !== null ? `較上月底 ${signedAmount(netWorthDelta)}` : '缺乏上月底淨資產紀錄，無法比較') : netWorthReason}</small>
+        </div>
+        <div className="panel tile-stat monthly-balance-tile" aria-label="本月收支差額">
+          <span>收支差額</span>
+          <strong data-sign={currentGroup ? signTone(currentGroup.difference) : undefined}>{currentGroup ? signedAmount(currentGroup.difference) : '無法取得'}</strong>
+          <small className={currentGroup && prevGroup ? 'monthly-delta' : undefined} data-sign={currentGroup && prevGroup ? signTone(currentGroup.difference - prevGroup.difference) : undefined}>{currentGroup ? (prevGroup ? `較上月 ${signedAmount(currentGroup.difference - prevGroup.difference)}` : prevUnavailable) : flowUnavailable}</small>
+        </div>
+        <div className="panel tile-stat monthly-income-tile" aria-label="本月收入">
+          <span>收入</span>
+          <strong>{currentGroup ? fmt(currentGroup.income, 0) : '無法取得'}</strong>
+          <small className={currentGroup && prevGroup ? 'monthly-delta' : undefined} data-sign={currentGroup && prevGroup ? signTone(currentGroup.income - prevGroup.income) : undefined}>{currentGroup ? (prevGroup ? `較上月 ${signedAmount(currentGroup.income - prevGroup.income)}` : prevUnavailable) : flowUnavailable}</small>
+        </div>
+        <div className="panel tile-stat monthly-spending-tile" aria-label="本月支出">
+          <span>支出</span>
+          <strong>{currentGroup ? fmt(currentGroup.consumption, 0) : '無法取得'}</strong>
+          <small className={currentGroup && prevGroup ? 'monthly-delta' : undefined} data-sign={currentGroup && prevGroup ? signTone(currentGroup.consumption - prevGroup.consumption) : undefined}>{currentGroup ? (prevGroup ? `較上月 ${signedAmount(currentGroup.consumption - prevGroup.consumption)}` : prevUnavailable) : flowUnavailable}</small>
+        </div>
+        <div className="panel tile-stat monthly-savings-tile" aria-label="本月儲蓄率">
+          <span>儲蓄率</span>
+          <strong>{savingsReason ? '無法計算' : `${Math.round(currentGroup!.difference / currentGroup!.income * 100)}%`}</strong>
+          <small>{savingsReason ?? (compact ? '已結束並核對 · 差額 ÷ 收入' : '已結束且已核對月份 · 收支差額 ÷ 收入')}</small>
+        </div>
+      </div>
+    </section>
     {error && <p className="banner error" role="alert">{error}</p>}
     <fieldset disabled={disabled}><legend>預期來源（包含所有幣別）</legend>
       {[...choices.values()].map(source => <label className="review-source-choice" key={reviewSourceKey(source)}><input type="checkbox" checked={expected.has(reviewSourceKey(source))} onChange={() => toggle(source)} />{source.kind === 'card' ? '信用卡' : '銀行'} · {label(source)}</label>)}

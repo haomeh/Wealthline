@@ -1,0 +1,216 @@
+/* Scoped layout and chart polish for the signed-out read-only DemoPreview.
+   Uses existing Wealthline theme tokens from src/styles/base.css for light and dark mode. */
+
+.demo-preview > main {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 0 24px 48px;
+}
+
+.demo-preview .demo-stack {
+  display: grid;
+  gap: 20px;
+}
+
+.demo-preview .demo-kpis {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.demo-preview .demo-kpi {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.demo-preview .demo-kpi strong {
+  font-family: var(--num);
+  font-size: clamp(1.35rem, 2.4vw, 1.85rem);
+  font-weight: 500;
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1.2;
+}
+
+.demo-preview .demo-charts-grid,
+.demo-preview .demo-bottom-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.demo-preview .demo-bottom-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.demo-preview .demo-panel {
+  min-width: 0;
+}
+
+.demo-preview .demo-trend-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  margin: 0 0 10px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.demo-preview .demo-trend-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.demo-preview .demo-trend-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  display: inline-block;
+}
+
+.demo-preview .demo-trend-svg-wrap {
+  width: 100%;
+  overflow: hidden;
+}
+
+.demo-preview .demo-trend-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.demo-preview .demo-trend-svg .grid {
+  stroke: var(--hairline);
+  stroke-width: 1;
+}
+
+.demo-preview .demo-trend-svg .axis {
+  fill: var(--ink-2);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.demo-preview .demo-trend-svg .area {
+  fill: var(--s1);
+  fill-opacity: 0.14;
+}
+
+.demo-preview .demo-trend-svg .line {
+  fill: none;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.demo-preview .demo-trend-svg .dot {
+  fill: var(--surface);
+  stroke-width: 2.25;
+}
+
+.demo-preview .demo-trend-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.demo-preview .demo-trend-table th,
+.demo-preview .demo-trend-table td {
+  padding: 6px 4px;
+  border-top: 1px solid var(--hairline);
+  text-align: right;
+}
+
+.demo-preview .demo-trend-table th:first-child,
+.demo-preview .demo-trend-table td:first-child {
+  text-align: left;
+}
+
+.demo-preview .demo-trend-table th {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+
+.demo-preview .demo-alloc-block {
+  display: grid;
+  gap: 16px;
+}
+
+.demo-preview .demo-alloc-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.demo-preview .demo-alloc-legend {
+  flex: 1 1 180px;
+  min-width: 0;
+}
+
+.demo-preview .demo-alloc-legend li {
+  grid-template-columns: 10px minmax(0, 1fr) auto auto;
+}
+
+.demo-preview .demo-alloc-sub {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+}
+
+.demo-preview .demo-account-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.demo-preview .demo-account-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--subcard-radius);
+  background: var(--surface-2);
+}
+
+.demo-preview .demo-account-meta {
+  min-width: 0;
+}
+
+.demo-preview .demo-account-val {
+  font-family: var(--num);
+  font-weight: 500;
+  font-variant-numeric: lining-nums tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 720px) {
+  .demo-preview > main {
+    padding: 0 16px 32px;
+  }
+
+  .demo-preview .demo-kpis,
+  .demo-preview .demo-charts-grid,
+  .demo-preview .demo-bottom-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .demo-preview .demo-alloc-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .demo-preview .demo-alloc-legend {
+    width: 100%;
+    flex: none;
+  }
+}

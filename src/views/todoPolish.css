@@ -1,0 +1,173 @@
+/* Scoped polish for the Overview finance todo panel (light/dark, 390px–1440px). */
+
+.todo-panel-head {
+  align-items: center;
+  margin-bottom: 12px;
+}
+
+.todo-panel-head h3 {
+  margin: 0;
+}
+
+.todo-summary-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+.todo-summary-badge--accent {
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+
+.todo-summary-badge--good {
+  background: var(--good-wash);
+  color: var(--good);
+}
+
+.todo-summary-badge--error {
+  background: var(--critical-wash);
+  color: var(--critical);
+}
+
+.todo-summary-badge--muted {
+  background: var(--surface-2);
+  color: var(--ink-2);
+}
+
+.todo-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.todo-row {
+  width: 100%;
+  min-height: 48px;
+  padding: 11px 14px;
+  border-radius: var(--subcard-radius);
+  border: 1px solid var(--hairline);
+  background: var(--surface-2);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  text-align: left;
+  font-weight: 500;
+}
+
+.todo-row-static {
+  cursor: default;
+}
+
+button.todo-row {
+  cursor: pointer;
+}
+
+button.todo-row:hover:not(:disabled) {
+  background: var(--surface);
+  border-color: var(--accent);
+}
+
+button.todo-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-color: var(--accent);
+}
+
+.todo-row-main {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.todo-row-label {
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.todo-count-badge {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 2px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--accent-wash);
+  color: var(--accent);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+
+.todo-count-badge strong {
+  font-size: 0.92rem;
+  font-weight: 700;
+}
+
+.todo-row-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.todo-row-action svg {
+  width: 16px;
+  height: 16px;
+}
+
+.todo-status-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--notice-radius);
+  background: var(--surface-2);
+}
+
+.todo-status-note.error {
+  background: var(--critical-wash);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button.todo-row {
+    transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+  }
+
+  button.todo-row:active:not(:disabled) {
+    transform: scale(0.992);
+  }
+
+  .todo-row-action svg {
+    transition: transform 0.14s ease;
+  }
+
+  button.todo-row:hover:not(:disabled) .todo-row-action svg {
+    transform: translateX(2px);
+  }
+}
+
+@media (max-width: 480px) {
+  .todo-row {
+    padding: 12px;
+    gap: 6px 10px;
+  }
+}

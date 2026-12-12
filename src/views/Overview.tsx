@@ -3,6 +3,7 @@ import { useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { useSlidingPill } from '../motion'
 import { ActionIcon } from './ActionIcon'
 import { Logo } from './Site'
+import './todoPolish.css'
 import type { HistoricalPoint } from '../quantityHistory'
 import { localDate, snapshotOf, totalPoints } from '../history'
 import { seriesFor, MODES, type Mode } from './historySeries'
@@ -33,6 +34,8 @@ import type { CashflowMonthTotals } from '../cashflow'
 import type { LedgerReadiness } from '../cashflowQuery'
 import { useCashflowPeriod, useTwdCashflow } from '../cashflowPeriod'
 import type { Change, Snapshot } from '../history'
+import { classifyBankTransaction } from '../bankTransactions'
+import { expenseCategory } from '../expenses'
 
 // Earlier years of history that are not loaded: the last snapshot of each month, the edits
 // that carry holding quantities past them, and the first day the loaded history covers.
@@ -55,6 +58,8 @@ interface Props {
   // When transactions are not loaded: their monthly totals (dataSummary.ts).
   cashflowMonths?: CashflowMonthTotals[]
   cashflowReadiness?: LedgerReadiness
+  bankUnclassified?: number | null
+  cardUnclassified?: number | null
   // When earlier years of history are not loaded.
   archive?: ArchiveSummary
   onLoadHistory?: () => void
@@ -65,7 +70,7 @@ interface Props {
   status?: ReactNode
 }
 
-export function Overview({ data: loaded, onGoHistory, onGoRates, onGoLiabilities, onNewAccount, onImport, onOpenAccount, onGoExpenses, onGoBankTransactions, cashflowMonths, cashflowReadiness = 'not-loaded', archive, onLoadHistory, loadingHistory, onGoAccounts, onGoCashflow, status }: Props) {
+export function Overview({ data: loaded, onGoHistory, onGoRates, onGoLiabilities, onNewAccount, onImport, onOpenAccount, onGoExpenses, onGoBankTransactions, cashflowMonths, cashflowReadiness = 'not-loaded', bankUnclassified, cardUnclassified, archive, onLoadHistory, loadingHistory, onGoAccounts, onGoCashflow, status }: Props) {
   const now = useCalendarNow()
   const data = archive ? { ...loaded, history: { ...loaded.history, snapshots: [...archive.points, ...loaded.history.snapshots], changes: [...archive.carried, ...loaded.history.changes] } } : loaded
   const estimated = data.liabilities?.some(d => d.schedule)
@@ -94,6 +99,89 @@ export function Overview({ data: loaded, onGoHistory, onGoRates, onGoLiabilities
   const monthFlow = useTwdCashflow(cashflowInput, cashflowPeriod.endMonth, cashflowPeriod.period, cashflowPeriod.today)
   const cashflow = (cashflowMonths ? cashflowMonths.length > 0 : !!(data.expenses?.length || data.bankTransactions?.length)) &&
     <CashflowSummary expenses={data.expenses} expenseRules={data.expenseCategoryRules} bankTransactions={data.bankTransactions} bankRules={data.bankCategoryRules} months={cashflowMonths} reviewData={loaded} readiness={cashflowReadiness} now={now} onGoExpenses={onGoExpenses} onGoBankTransactions={onGoBankTransactions}/>
+  const resolvedBankUnclassified = bankUnclassified !== undefined
+    ? bankUnclassified
+    : cashflowMonths
+      ? cashflowMonths.reduce((n, m) => n + m.totals.pending.count, 0)
+      : cashflowReadiness === 'ready'
+        ? (data.bankTransactions ?? []).filter((t) => classifyBankTransaction(t, data.bankCategoryRules ?? []).kind === 'pending').length
+        : null
+  const resolvedCardUnclassified = cardUnclassified !== undefined
+    ? cardUnclassified
+    : cashflowReadiness === 'ready'
+      ? (data.expenses ?? []).filter((row) => expenseCategory(row, data.expenseCategoryRules ?? []) === '未分類').length
+      : null
+  const missingTodos = resolvedBankUnclassified === null || resolvedCardUnclassified === null
+  const todoMissingText = cashflowReadiness === 'error'
+    ? '明細載入失敗，無法確認未分類筆數。'
+    : cashflowReadiness === 'loading'
+      ? '明細載入中，未分類筆數待確認。'
+      : '明細尚未載入，未分類筆數待確認。'
+  const hasBankTodo = resolvedBankUnclassified !== null && resolvedBankUnclassified > 0
+  const hasCardTodo = resolvedCardUnclassified !== null && resolvedCardUnclassified > 0
+  const totalPending = (hasBankTodo ? resolvedBankUnclassified : 0) + (hasCardTodo ? resolvedCardUnclassified : 0)
+  const todoStatusLabel = missingTodos
+    ? cashflowReadiness === 'error'
+      ? '載入失敗'
+      : cashflowReadiness === 'loading'
+        ? '載入中'
+        : '待確認'
+    : totalPending > 0
+      ? `待處理 ${totalPending} 筆`
+      : '已全數分類'
+  const todoStatusTone = missingTodos
+    ? cashflowReadiness === 'error'
+      ? 'error'
+      : 'muted'
+    : totalPending > 0
+      ? 'accent'
+      : 'good'
+  const renderTodoRow = (label: string, count: number, actionLabel: string, onClick?: () => void) => {
+    const content = (
+      <>
+        <span className="todo-row-main">
+          <span className="todo-row-label">{label}</span>
+          <span className="todo-count-badge num-serif"><strong>{count}</strong> 筆</span>
+        </span>
+        {onClick && (
+          <span className="todo-row-action">
+            <span>{actionLabel}</span>
+            <ActionIcon name="next" />
+          </span>
+        )}
+      </>
+    )
+    return onClick ? (
+      <button type="button" className="todo-row" onClick={onClick}>
+        {content}
+      </button>
+    ) : (
+      <div className="todo-row todo-row-static">
+        {content}
+      </div>
+    )
+  }
+  const todoPanel = (
+    <section className="panel todo-panel" aria-label="財務待辦">
+      <div className="panel-head todo-panel-head">
+        <h3>財務待辦</h3>
+        <span className={`todo-summary-badge todo-summary-badge--${todoStatusTone}`}>{todoStatusLabel}</span>
+      </div>
+      <div className="stack">
+        {(hasBankTodo || hasCardTodo) && (
+          <ul className="todo-list">
+            {hasBankTodo && <li>{renderTodoRow('銀行流水未分類', resolvedBankUnclassified, '前往銀行流水', onGoBankTransactions)}</li>}
+            {hasCardTodo && <li>{renderTodoRow('信用卡消費未分類', resolvedCardUnclassified, '前往信用卡消費', onGoExpenses)}</li>}
+          </ul>
+        )}
+        {missingTodos ? (
+          <p className={`todo-status-note ${cashflowReadiness === 'error' ? 'error' : 'muted'} small`} role={cashflowReadiness === 'error' ? 'alert' : 'status'}>{todoMissingText}</p>
+        ) : !hasBankTodo && !hasCardTodo ? (
+          <p className="todo-status-note muted small">目前沒有待辦項目。</p>
+        ) : null}
+      </div>
+    </section>
+  )
   if (data.accounts.length === 0 && !data.liabilities?.length && points.length === 1) {
     return (
       <div className="overview"><section className="panel empty span-2">
@@ -102,6 +190,11 @@ export function Overview({ data: loaded, onGoHistory, onGoRates, onGoLiabilities
         </div>
         <h2>開始記錄你的資產</h2>
         <p className="muted">先建立銀行或投資帳戶，再填入餘額與持倉。也可以直接貼上現有的試算表。</p>
+        <ol className="muted small" style={{ textAlign: 'left', maxWidth: '34rem', margin: '0 auto 14px' }}>
+          <li>建立銀行或投資帳戶，或從試算表／CSV 匯入既有餘額。</li>
+          <li>匯入銀行流水或信用卡帳單，並在「財務待辦」完成未分類項目。</li>
+          <li>月底到「每月核對」確認來源與摘要，追蹤淨資產與儲蓄率。</li>
+        </ol>
         <div className="row center">
           <button className="primary" onClick={onNewAccount}>
             建立第一個帳戶
@@ -109,7 +202,7 @@ export function Overview({ data: loaded, onGoHistory, onGoRates, onGoLiabilities
           {onGoLiabilities && <button onClick={onGoLiabilities}>新增負債</button>}
           <button onClick={onImport}>從試算表或 CSV 匯入</button>
         </div>
-      </section>{cashflow}</div>
+      </section>{todoPanel}{cashflow}</div>
     )
   }
 
@@ -270,6 +363,7 @@ export function Overview({ data: loaded, onGoHistory, onGoRates, onGoLiabilities
       </div>
       {!current && <div className="overview-snapshot"><SnapshotDetails data={data} point={point} day={historical.data.history.valuedQuantityDays?.find(d => d.date === point.date)} onBackfill={onGoHistory} /></div>}
       {cashflow}
+      {todoPanel}
     </div>
   )
 }

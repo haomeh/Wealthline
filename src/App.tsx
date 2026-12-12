@@ -41,6 +41,8 @@ import { Cashflow } from './views/Cashflow'
 import { Rates } from './views/Rates'
 import { SaveReview } from './views/SaveReview'
 import { More } from './views/More'
+import { createDemoData } from './demoData'
+import { DemoPreview } from './views/DemoPreview'
 import { Landing } from './views/Landing'
 import { Opening, type OpeningStep } from './views/Opening'
 import { LegalPage } from './views/Legal'
@@ -137,6 +139,8 @@ export default function App() {
   )
   // Prices and rates being fetched after the data file has loaded.
   const [refreshing, setRefreshing] = useState(false)
+  // Signed-out read-only demo data; kept completely separate from real session state and routes.
+  const [demoData, setDemoData] = useState<WealthData | null>(null)
   // The notice pages are open to everyone; the app's own state stays mounted behind them.
   const page = usePage()
   // Every page of the signed-in app has its own URL, so back and forward move between them.
@@ -485,6 +489,16 @@ export default function App() {
       navigate('/app')
     })
 
+  const startDemo = () => {
+    setRestorePreview(null)
+    setDialogError(null)
+    setDemoData(createDemoData())
+  }
+
+  const exitDemo = () => {
+    setDemoData(null)
+  }
+
   // Restores a downloaded data file into this browser, replacing what is stored here.
   const upload = (file: File) => {
     const selection = ++restoreSelection.current
@@ -676,6 +690,7 @@ export default function App() {
 
   if (!user && !local) {
     if (opening) return <Opening step={opening.step} profile={opening.profile} />
+    if (demoData) return <DemoPreview data={demoData} onExit={exitDemo} />
     return (<>
       <Landing
         returning={returning}
@@ -685,6 +700,7 @@ export default function App() {
         onSignIn={signIn}
         onResume={resume}
         onLocal={startLocal}
+        onDemo={startDemo}
         onUpload={upload}
       />
       {restorePreview && <BackupRestore source={restorePreview.summary} destination={restorePreview.destination.data} destinationInvalid={restorePreview.destination.invalid} dirty={dirty} busy={busy} error={dialogError?.scope === 'restore' ? dialogError.text : ''} onConfirm={confirmRestore} onCancel={() => { setDialogError(null); setRestorePreview(null) }} onUpload={upload} />}
@@ -775,6 +791,8 @@ export default function App() {
             status={syncPill}
             cashflowMonths={ledgerMonths}
             cashflowReadiness={ledgerReadiness}
+            bankUnclassified={ledgerReadiness !== 'ready' && !ledgerMonths ? null : unclassified}
+            cardUnclassified={unclassifiedCard}
             archive={archive ?? undefined}
             onLoadHistory={() => void loadGroup('history')}
             loadingHistory={groupLoad.history === 'loading'}

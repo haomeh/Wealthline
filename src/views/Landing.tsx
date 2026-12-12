@@ -18,10 +18,11 @@ interface Props {
   onSignIn: () => void
   onResume: () => void
   onLocal: () => void
+  onDemo?: () => void
   onUpload: (file: File) => void
 }
 
-export function Landing({ returning, hasLocal, busy, message, onSignIn, onResume, onLocal, onUpload }: Props) {
+export function Landing({ returning, hasLocal, busy, message, onSignIn, onResume, onLocal, onDemo, onUpload }: Props) {
   return (
     <div className="landing">
       <header className="landing-top">
@@ -81,7 +82,15 @@ export function Landing({ returning, hasLocal, busy, message, onSignIn, onResume
               <button className={hasLocal ? 'local-start has-local' : 'ghost local-start'} onClick={onLocal} disabled={busy}>
                 {hasLocal ? '繼續使用此瀏覽器中的資料' : '不登入，直接在瀏覽器使用'}
               </button>
+              {onDemo && (
+                <button type="button" className="ghost local-start" onClick={onDemo} disabled={busy}>
+                  瀏覽唯讀示範（合成資料）
+                </button>
+              )}
               {message && <p className={message.kind === 'error' ? 'error small signin-message' : 'muted small signin-message'}>{message.text}</p>}
+              <p className="muted small">
+                首次使用建議：可先開啟「瀏覽唯讀示範」預覽資產總覽、走勢圖、配置圖、帳戶明細與財務待辦（不讀取真實資料、不儲存、不連線）；或直接登入 Google Drive／本機模式建立帳戶。
+              </p>
               <p className="muted small">
                 不登入時，財務資料保存在這個瀏覽器；查價代號仍會送至行情服務。可以隨時下載成資料檔，之後再
                 <UploadButton className="link inline" onFile={onUpload} disabled={busy}>

@@ -1,0 +1,116 @@
+.monthly-summary .panel-head {
+  align-items: baseline;
+  margin-bottom: 12px;
+}
+
+.monthly-summary h4 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.monthly-summary-tiles {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 0;
+}
+
+.monthly-networth-tile,
+.monthly-balance-tile {
+  grid-column: span 3;
+}
+
+.monthly-income-tile,
+.monthly-spending-tile,
+.monthly-savings-tile {
+  grid-column: span 2;
+}
+
+.monthly-networth-tile strong {
+  font-size: 34px;
+}
+
+.monthly-balance-tile {
+  background: var(--surface-2);
+  border-color: color-mix(in srgb, var(--accent) 28%, var(--border));
+}
+
+.monthly-balance-tile strong {
+  font-size: 32px;
+}
+
+.monthly-balance-tile strong[data-sign='up'],
+.monthly-delta[data-sign='up'] {
+  color: var(--good);
+}
+
+.monthly-balance-tile strong[data-sign='down'],
+.monthly-delta[data-sign='down'] {
+  color: var(--critical);
+}
+
+.monthly-delta {
+  font-variant-numeric: lining-nums tabular-nums;
+  font-weight: 600;
+}
+
+.monthly-networth-tile .monthly-delta-deep {
+  align-self: flex-start;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--deep-ink) 14%, transparent);
+  color: var(--deep-ink);
+  opacity: 1;
+}
+
+@media (max-width: 899px) {
+  .monthly-summary-tiles {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .monthly-networth-tile {
+    grid-column: 1 / -1;
+  }
+
+  .monthly-balance-tile,
+  .monthly-income-tile,
+  .monthly-spending-tile,
+  .monthly-savings-tile {
+    grid-column: span 1;
+  }
+}
+
+@media (max-width: 560px) {
+  .monthly-summary {
+    padding: 14px;
+  }
+
+  .monthly-summary-tiles {
+    gap: 10px;
+  }
+
+  .monthly-summary-tiles > .panel {
+    padding: 14px;
+    border-radius: var(--card-radius);
+  }
+
+  .monthly-networth-tile,
+  .monthly-balance-tile,
+  .monthly-savings-tile {
+    grid-column: 1 / -1;
+  }
+
+  .monthly-income-tile,
+  .monthly-spending-tile {
+    grid-column: span 1;
+  }
+
+  .monthly-networth-tile strong {
+    font-size: 28px;
+  }
+
+  .monthly-balance-tile strong {
+    font-size: 26px;
+  }
+}
