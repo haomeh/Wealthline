@@ -661,6 +661,90 @@ details.daily .hint {
   }
 }
 
+@keyframes vt-slide-from-right {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+
+@keyframes vt-slide-from-left {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+
+@media (max-width: 899px) {
+  html[data-vt] .view-enter > * {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+  }
+
+  html[data-vt^="cashflow-tab-"] .cashflow-tabs {
+    view-transition-name: cashflow-tabs;
+  }
+
+  html[data-vt] .tab-bar {
+    view-transition-name: tab-bar;
+  }
+
+  html[data-vt] .save-bar {
+    view-transition-name: save-bar;
+  }
+
+  html[data-vt]::view-transition-group(tab-bar),
+  html[data-vt]::view-transition-new(tab-bar),
+  html[data-vt]::view-transition-group(save-bar),
+  html[data-vt]::view-transition-new(save-bar),
+  html[data-vt]::view-transition-group(cashflow-tabs),
+  html[data-vt]::view-transition-new(cashflow-tabs) {
+    animation: none;
+  }
+
+  html[data-vt]::view-transition-old(tab-bar),
+  html[data-vt]::view-transition-old(save-bar),
+  html[data-vt]::view-transition-old(cashflow-tabs) {
+    display: none;
+  }
+
+  html[data-vt]::view-transition-group(tab-bar) { z-index: 3; }
+  html[data-vt]::view-transition-group(save-bar) { z-index: 4; }
+  html[data-vt]::view-transition-group(cashflow-tabs) { z-index: 2; }
+
+  html[data-vt]::view-transition-group(root) {
+    animation: none;
+    overflow: clip;
+    z-index: 1;
+  }
+
+  html[data-vt]::view-transition-old(root) {
+    animation: none;
+    z-index: 1;
+    mix-blend-mode: normal;
+  }
+
+  html[data-vt]::view-transition-new(root) {
+    z-index: 2;
+    mix-blend-mode: normal;
+    animation-duration: 420ms;
+    animation-timing-function: cubic-bezier(.32, .72, 0, 1);
+    animation-fill-mode: both;
+  }
+
+  html[data-vt="bottom-tab-right"]::view-transition-new(root),
+  html[data-vt="cashflow-tab-right"]::view-transition-new(root) {
+    animation-name: vt-slide-from-right;
+  }
+
+  html[data-vt="bottom-tab-left"]::view-transition-new(root),
+  html[data-vt="cashflow-tab-left"]::view-transition-new(root) {
+    animation-name: vt-slide-from-left;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html[data-vt]::view-transition-new(root) {
+      animation: none !important;
+    }
+  }
+}
+
 /* Liabilities stay separate from asset allocations and can exceed total assets. */
 .liability-balance { font-size: 1.6rem; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .liability-details { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(0, 2fr); gap: 6px 12px; margin: 12px 0; }

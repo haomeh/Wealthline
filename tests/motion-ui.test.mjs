@@ -121,3 +121,77 @@ test('useFlipList animates reordered [data-flip-key] items and cancels in-flight
   assert.ok(animations[0].cancelled)
   assert.ok(animations[1].cancelled)
 })
+
+test('withViewTransition scopes mobile <900 tab transitions, handles rapid taps, and preserves desktop and unsupported fallbacks', async () => {
+  const handles = []
+  globalThis.window.matchMedia = (q) => ({ matches: q.includes('899px') })
+  globalThis.document.startViewTransition = (cb) => {
+    let resolveFinished
+    const finished = new Promise((resolve) => { resolveFinished = resolve })
+    const handle = {
+      finished,
+      skipped: false,
+      skipTransition() { this.skipped = true; resolveFinished() },
+      finish() { resolveFinished() },
+    }
+    handles.push(handle)
+    cb()
+    return handle
+  }
+
+  let ran = 0
+  motion.withViewTransition(() => { ran++ }, { scope: 'bottom-tab', direction: 'right' })
+  assert.equal(ran, 1)
+  assert.equal(document.documentElement.dataset.vt, 'bottom-tab-right')
+
+  // Rapid second tap before first finishes: skips first, switches to new scope/direction, and keeps new data-vt.
+  motion.withViewTransition(() => { ran++ }, { scope: 'cashflow-tab', direction: 'left' })
+  assert.equal(ran, 2)
+  assert.equal(handles[0].skipped, true)
+  assert.equal(document.documentElement.dataset.vt, 'cashflow-tab-left')
+  await handles[0].finished
+  assert.equal(document.documentElement.dataset.vt, 'cashflow-tab-left')
+
+  handles[1].finish()
+  await handles[1].finished
+  await new Promise((resolve) => setTimeout(resolve, 0))
+  assert.equal(document.documentElement.dataset.vt, undefined)
+
+  // Desktop (>= 900px) does not set mobile data-vt scope.
+  globalThis.window.matchMedia = () => ({ matches: false })
+  motion.withViewTransition(() => { ran++ }, { scope: 'bottom-tab', direction: 'left' })
+  assert.equal(ran, 3)
+  assert.equal(document.documentElement.dataset.vt, undefined)
+  handles[2].finish()
+  await handles[2].finished
+
+  // Unsupported API still runs update synchronously.
+  delete globalThis.document.startViewTransition
+  globalThis.window.matchMedia = (q) => ({ matches: q.includes('899px') })
+  motion.withViewTransition(() => { ran++ }, { scope: 'bottom-tab', direction: 'right' })
+  assert.equal(ran, 4)
+  assert.equal(document.documentElement.dataset.vt, undefined)
+})
+
+test('withViewTransition handles rejected vt.finished without unhandled rejection', async () => {
+  let rejectFinished
+  let unhandled = 0
+  const onUnhandled = () => { unhandled++ }
+  process.on('unhandledRejection', onUnhandled)
+  try {
+    globalThis.window.matchMedia = (q) => ({ matches: q.includes('899px') })
+    globalThis.document.startViewTransition = (cb) => {
+      const finished = new Promise((_, reject) => { rejectFinished = reject })
+      cb()
+      return { finished, skipTransition() {} }
+    }
+    motion.withViewTransition(() => {}, { scope: 'bottom-tab', direction: 'left' })
+    assert.equal(document.documentElement.dataset.vt, 'bottom-tab-left')
+    rejectFinished(new Error('AbortError'))
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    assert.equal(unhandled, 0)
+    assert.equal(document.documentElement.dataset.vt, undefined)
+  } finally {
+    process.off('unhandledRejection', onUnhandled)
+  }
+})

@@ -4,6 +4,19 @@ import { flushSync } from 'react-dom'
 export const EASE_EMPHASIS = 'cubic-bezier(.32, .72, 0, 1)'
 export const EASE_IN_OUT = 'ease-in-out'
 
+export type SlideDirection = 'left' | 'right'
+export type MobileTabTransition = {
+  scope: 'bottom-tab' | 'cashflow-tab'
+  direction: SlideDirection
+}
+
+type ViewTransitionHandle = {
+  finished?: Promise<unknown>
+  skipTransition?: () => void
+}
+
+let activeTransition: ViewTransitionHandle | null = null
+
 export function prefersReducedMotion(): boolean {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 }
@@ -12,24 +25,63 @@ export function isPhoneViewport(): boolean {
   return typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 760px)').matches
 }
 
+export function isMobileShellViewport(): boolean {
+  return typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 899px)').matches
+}
+
+export function canUseViewTransition(): boolean {
+  return typeof document !== 'undefined'
+    && typeof (document as Document & { startViewTransition?: unknown }).startViewTransition === 'function'
+    && !prefersReducedMotion()
+}
+
 /** Runs a DOM/route update inside View Transitions API when supported and motion is enabled. */
-export function withViewTransition(update: () => void): void {
+export function withViewTransition(update: () => void, mobileTransition?: MobileTabTransition): void {
   const doc = typeof document !== 'undefined'
-    ? (document as Document & { startViewTransition?: (cb: () => void) => unknown })
+    ? (document as Document & { startViewTransition?: (cb: () => void) => ViewTransitionHandle })
     : undefined
   if (!doc?.startViewTransition || prefersReducedMotion()) {
     update()
     return
   }
+  const root = doc.documentElement
+  const scoped = mobileTransition && isMobileShellViewport() ? mobileTransition : undefined
+  if (activeTransition) {
+    try { activeTransition.skipTransition?.() } catch { /* ignore */ }
+    activeTransition = null
+  }
+  if (scoped) root.dataset.vt = `${scoped.scope}-${scoped.direction}`
+  else delete root.dataset.vt
+
   try {
-    doc.startViewTransition(() => {
+    const vt = doc.startViewTransition(() => {
       try {
         flushSync(update)
       } catch {
         update()
       }
     })
+    activeTransition = vt
+    if (vt?.finished && typeof vt.finished.catch === 'function') {
+      void vt.finished.catch(() => {}).finally(() => {
+        if (activeTransition === vt) {
+          activeTransition = null
+          delete root.dataset.vt
+        }
+      })
+    } else if (vt?.finished && typeof vt.finished.finally === 'function') {
+      void vt.finished.finally(() => {
+        if (activeTransition === vt) {
+          activeTransition = null
+          delete root.dataset.vt
+        }
+      })
+    } else if (scoped) {
+      delete root.dataset.vt
+    }
   } catch {
+    activeTransition = null
+    delete root.dataset.vt
     update()
   }
 }

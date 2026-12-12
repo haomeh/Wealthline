@@ -47,7 +47,8 @@ import { Landing } from './views/Landing'
 import { Opening, type OpeningStep } from './views/Opening'
 import { LegalPage } from './views/Legal'
 import { goBack, navigate, usePage, useRouteLocation } from './site'
-import { parseRoute, routePath, tabPath, type Route } from './routes'
+import { canUseViewTransition, isMobileShellViewport, type MobileTabTransition } from './motion'
+import { MOBILE_TABS, parseRoute, routePath, tabPath, type Route, type Tab } from './routes'
 import { PrivacyNotice, SiteFooter } from './views/Site'
 import { StorageNotice } from './views/StorageMeter'
 import { Avatar, CashflowTabs, DataMenu, MenuFoot, SaveBar, Sidebar, SyncPill, TabBar, type SyncState } from './views/AppFrame'
@@ -668,6 +669,36 @@ export default function App() {
   const savedAt = saved.current?.updatedAt ? savedLabel(saved.current.updatedAt) : ''
 
   const go = (r: Route, replace = false) => navigate(routePath(r), { replace })
+  const onBottomTab = (nextTab: Tab) => {
+    const fromIndex = MOBILE_TABS.findIndex((t) => t.pages.includes(tab))
+    const toIndex = MOBILE_TABS.findIndex((t) => t.tab === nextTab)
+    const mobileTransition: MobileTabTransition | undefined =
+      isMobileShellViewport() && canUseViewTransition() && fromIndex >= 0 && toIndex >= 0 && fromIndex !== toIndex
+        ? { scope: 'bottom-tab', direction: toIndex > fromIndex ? 'right' : 'left' }
+        : undefined
+    navigate(tabPath(nextTab), { mobileTransition })
+  }
+  const cashflowOrder = ['cashflow', 'expenses', 'bank-transactions', 'import'] as const
+  const cashflowIndex = (t: Tab, importing: boolean) => (importing ? 3 : cashflowOrder.indexOf(t as 'cashflow' | 'expenses' | 'bank-transactions'))
+  const onCashflowTab = (nextTab: Tab) => {
+    if (nextTab === tab && importingStatements) return
+    const fromIndex = cashflowIndex(tab, importEntry)
+    const toIndex = cashflowIndex(nextTab, false)
+    const mobileTransition: MobileTabTransition | undefined =
+      isMobileShellViewport() && canUseViewTransition() && fromIndex >= 0 && toIndex >= 0 && fromIndex !== toIndex
+        ? { scope: 'cashflow-tab', direction: toIndex > fromIndex ? 'right' : 'left' }
+        : undefined
+    navigate(tabPath(nextTab), { mobileTransition })
+  }
+  const onCashflowImport = () => {
+    if (importingStatements || importEntry) return
+    const fromIndex = cashflowIndex(tab, importEntry)
+    const mobileTransition: MobileTabTransition | undefined =
+      isMobileShellViewport() && canUseViewTransition() && fromIndex >= 0 && fromIndex !== 3
+        ? { scope: 'cashflow-tab', direction: 'right' }
+        : undefined
+    navigate(routePath({ tab: 'cashflow', importing: true }), { mobileTransition })
+  }
   const goAccounts = (view: AccountsView, replace = false) => go({ tab: 'accounts', ...view }, replace)
   const saveHistory = (next: WealthData) => {
     if (savingRef.current) throw new Error('背景儲存中，請稍後再儲存歷史修改。')
@@ -752,7 +783,7 @@ export default function App() {
       )}
 
       <div className="shell-main">
-      <main className="content view-enter" key={tab}>
+      <main className="content">
         {/* Import and history pages load their code when first opened. */}
         <Suspense fallback={<p className="muted" role="status">載入中…</p>}>
         <PrivacyNotice />
@@ -764,7 +795,11 @@ export default function App() {
         {data && !local && driveState.current?.skipped && <div className="banner warn" role="status"><p>{skippedNotice(driveState.current.skipped)}</p></div>}
         {(tab === 'overview' || tab === 'cashflow' || tab === 'expenses' || tab === 'bank-transactions') && <StorageNotice bytes={storedBytes} browser={local ? browserStorage : undefined} />}
 
-        {data && (tab === 'cashflow' || tab === 'expenses' || tab === 'bank-transactions') && <CashflowTabs tab={tab} importEntry={importEntry} importingStatements={importingStatements} unclassified={unclassified} unclassifiedCard={unclassifiedCard} onTab={goTab} onImportEntry={openImportEntry} />}
+        {data && (tab === 'cashflow' || tab === 'expenses' || tab === 'bank-transactions') && <CashflowTabs tab={tab} importEntry={importEntry} importingStatements={importingStatements} unclassified={unclassified} unclassifiedCard={unclassifiedCard} onTab={onCashflowTab} onImportEntry={onCashflowImport} />}
+        <div
+          className={`${data && (tab === 'cashflow' || tab === 'expenses' || tab === 'bank-transactions') ? 'cashflow-panel ' : ''}page-body view-enter`}
+          key={importEntry ? 'cashflow-import' : tab}
+        >
         {data && tab === 'more' && <More
           who={<>{avatar}<div><strong>{user ? user.name : '本機模式'}</strong><span className="muted small">{user ? user.email : '資料只存在這個瀏覽器'}</span></div>{syncPill}</>}
           links={[
@@ -885,12 +920,13 @@ export default function App() {
           const market = await refreshRates(data, false)
           if (market) await recordToday(market)
         }} error={ratesError} />}
+        </div>
         </Suspense>
       </main>
       <SiteFooter />
       </div>
       {dirty && <SaveBar unsavedCount={unsavedCount} busy={busy} saving={saving} onRequestSave={requestSave} />}
-      <TabBar tab={tab} unclassified={unclassified} onTab={(t) => navigate(tabPath(t))} />
+      <TabBar tab={tab} unclassified={unclassified} onTab={onBottomTab} />
     </div>
   )
 }

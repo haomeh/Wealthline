@@ -10,7 +10,7 @@ import { createFakeDrive } from './helpers/fake-drive.mjs'
 import { statementKeyStore } from './helpers/statement-key-store.mjs'
 import { summary, positionPage, cashPage } from './fixtures/securities-layouts.mjs'
 
-let server, dom, root, createRoot, Entry, Batch, Sidebar, CashflowTabs, cacheDir, App, auth, model
+let server, dom, root, createRoot, Entry, Batch, Sidebar, CashflowTabs, TabBar, cacheDir, App, auth, model
 const originalFetch = globalThis.fetch
 before(async () => {
   dom = new JSDOM('<div id="root"></div>', { url: 'https://wealthline.test/' })
@@ -28,7 +28,7 @@ before(async () => {
   }] })
   ;({ StatementImportEntry: Entry } = await server.ssrLoadModule('/src/views/StatementImportEntry.tsx'))
   ;({ StatementImportBatch: Batch } = await server.ssrLoadModule('/src/views/StatementImportBatch.tsx'))
-  ;({ Sidebar, CashflowTabs } = await server.ssrLoadModule('/src/views/AppFrame.tsx'))
+  ;({ Sidebar, CashflowTabs, TabBar } = await server.ssrLoadModule('/src/views/AppFrame.tsx'))
   App = (await server.ssrLoadModule('/src/App.tsx')).default
   auth = await server.ssrLoadModule('/src/google/auth.ts')
   model = await server.ssrLoadModule('/src/model.ts')
@@ -137,6 +137,23 @@ for (const name of ['Sidebar', 'CashflowTabs']) test(`${name} keeps card and ban
   const pending = document.querySelector('[title="信用卡消費未分類筆數待載入"]')
   assert.equal(pending?.textContent, '…')
   assert.match(pending.closest('button').getAttribute('aria-label'), /信用卡消費未分類筆數待載入/)
+})
+
+test('CashflowTabs and TabBar keep exact four-digit unclassified counts visible and accessible', async () => {
+  await render(CashflowTabs, { tab: 'expenses', importEntry: false, importingStatements: false, unclassified: 1234, unclassifiedCard: 696, onTab() {}, onImportEntry() {} })
+  assert.equal(document.querySelector('[title="696 筆信用卡消費未分類"]')?.textContent, '696')
+  assert.equal(document.querySelector('[title="1234 筆銀行流水未分類"]')?.textContent, '1234')
+  assert.equal(document.querySelectorAll('.cashflow-tabs .tab-label').length, 4)
+
+  await render(TabBar, { tab: 'expenses', unclassified: 1234, onTab() {} })
+  const badge = document.querySelector('.tab-bar .nav-badge')
+  const cashflowBtn = badge?.closest('button')
+  assert.equal(badge?.textContent, '1234')
+  assert.equal(badge?.getAttribute('title'), '1234 筆銀行流水未分類')
+  assert.ok(cashflowBtn?.classList.contains('active'))
+  assert.equal(cashflowBtn?.getAttribute('aria-label'), '收支，1234 筆銀行流水未分類')
+  assert.ok(cashflowBtn?.querySelector('.tab-icon-wrap .nav-badge'))
+  assert.equal(cashflowBtn?.querySelector('.tab-label')?.textContent, '收支')
 })
 
 async function settle(predicate) {
@@ -261,4 +278,24 @@ test('App shows an unknown card count while Drive ledger parts are missing, then
   assert.equal(window.location.pathname, '/expenses')
   assert.equal(document.querySelector('[title="信用卡消費未分類筆數待載入"]'), null)
   assert.equal(document.querySelectorAll('[title="2 筆信用卡消費未分類"]').length, 2)
+})
+
+test('CashflowTabs preserves statement import draft on active tab retap while leaving import entry and resetting query', async () => {
+  await openApp(model.emptyData(), { path: '/cashflow/import' })
+  const cfTab = label => [...document.querySelectorAll('.cashflow-tabs button')].find(b => b.querySelector('.tab-label')?.textContent === label)
+
+  await act(() => cfTab('總覽').click())
+  await settle(() => window.location.pathname === '/cashflow' && !document.querySelector('.statement-entry'))
+
+  window.history.replaceState(null, '', '/cashflow?range=year&year=2025')
+  await act(() => window.dispatchEvent(new window.PopStateEvent('popstate')))
+  await settle(() => window.location.search === '?range=year&year=2025')
+  await act(() => cfTab('總覽').click())
+  await settle(() => window.location.pathname === '/cashflow' && !window.location.search.includes('range=year'))
+
+  window.history.replaceState(null, '', '/expenses/import')
+  await act(() => window.dispatchEvent(new window.PopStateEvent('popstate')))
+  await settle(() => window.location.pathname === '/expenses/import')
+  await act(() => cfTab('信用卡').click())
+  assert.equal(window.location.pathname, '/expenses/import')
 })

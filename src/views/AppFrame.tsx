@@ -182,8 +182,8 @@ export function CashflowTabs({ tab, importEntry, importingStatements, unclassifi
   useSlidingPill(ref, importEntry ? 'import' : tab, 'button.on')
   return <div className="segmented cashflow-tabs mobile-only" role="group" aria-label="收支分頁" ref={ref}>
     <span className="motion-pill" aria-hidden="true" />
-    {([['cashflow', '總覽'], ['expenses', '信用卡'], ['bank-transactions', '銀行流水']] as const).map(([t, label]) => <button key={t} className={t === tab && !importEntry ? 'on' : ''} aria-pressed={t === tab && !importEntry} aria-label={navLabel(label, t, unclassifiedCard, unclassified)} onClick={() => onTab(t)}>{label}{t === 'expenses' && <NavBadge count={unclassifiedCard} kind="信用卡消費" />}{t === 'bank-transactions' && <NavBadge count={unclassified} />}</button>)}
-    <button className={importEntry ? 'on' : ''} aria-pressed={importEntry} disabled={importingStatements} onClick={onImportEntry}>匯入</button>
+    {([['cashflow', '總覽'], ['expenses', '信用卡'], ['bank-transactions', '銀行流水']] as const).map(([t, label]) => <button key={t} className={t === tab && !importEntry ? 'on' : ''} aria-pressed={t === tab && !importEntry} aria-label={navLabel(label, t, unclassifiedCard, unclassified)} onClick={() => onTab(t)}><span className="tab-label">{label}</span>{t === 'expenses' && <NavBadge count={unclassifiedCard} kind="信用卡消費" />}{t === 'bank-transactions' && <NavBadge count={unclassified} />}</button>)}
+    <button className={importEntry ? 'on' : ''} aria-pressed={importEntry} disabled={importingStatements} onClick={onImportEntry}><span className="tab-label">匯入</span></button>
   </div>
 }
 
@@ -201,10 +201,18 @@ export function TabBar({ tab, unclassified, onTab }: { tab: Tab; unclassified: n
   return <nav className="tab-bar" aria-label="主要分頁" ref={ref}>
     <span className="motion-pill" aria-hidden="true" />
     {MOBILE_TABS.map((t) => (
-      <button key={t.tab} className={t.tab === current ? 'active' : ''} aria-current={t.tab === current ? 'page' : undefined} onClick={() => onTab(t.tab)}>
-        <span className={`tab-icon ${t.tab}`} aria-hidden />
-        {t.label}
-        {t.tab === 'cashflow' && <NavBadge count={unclassified} />}
+      <button
+        key={t.tab}
+        className={t.tab === current ? 'active' : ''}
+        aria-current={t.tab === current ? 'page' : undefined}
+        aria-label={t.tab === 'cashflow' && unclassified > 0 ? `${t.label}，${unclassified} 筆銀行流水未分類` : undefined}
+        onClick={() => onTab(t.tab)}
+      >
+        <span className="tab-icon-wrap" aria-hidden={t.tab === 'cashflow' && unclassified > 0 ? undefined : true}>
+          <span className={`tab-icon ${t.tab}`} aria-hidden />
+          {t.tab === 'cashflow' && <NavBadge count={unclassified} />}
+        </span>
+        <span className="tab-label">{t.label}</span>
       </button>
     ))}
   </nav>

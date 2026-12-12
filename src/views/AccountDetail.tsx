@@ -215,14 +215,16 @@ export function AccountDetail({ data, account: a, onChange, onEdit, onBack, onRe
             </section>
           )}
 
+          {balances}
+
           {(a.kind === 'investment' || holdings.length > 0) && (
             <HoldingPerformance data={data} holdings={holdings} onChangePosition={setPosition} />
           )}
 
           {holdings.length > 0 && <TradeLedger key={a.id} holdings={holdings} onChangePosition={setPosition} />}
-          {balances}
 
           <AccountHistoryNodes
+            key={`history-${a.id}`}
             data={data}
             account={a}
             now={now}
@@ -531,14 +533,24 @@ function AccountHistoryNodes({
 
   const rows = useMemo(() => {
     const report = accountCoverage(data, now)
-    return report.nodes.flatMap((node) => {
+    const rawRows = report.nodes.flatMap((node) => {
       const cell = node.cells.find((c) => c.account.id === account.id)
       return cell ? [{ node, cell }] : []
+    })
+    const earliestEvidenceDate = rawRows.reduce<string | null>((earliest, { node, cell }) => {
+      if (cell.status === 'missing-zero' || cell.status === 'confirmed-absent') return earliest
+      return earliest === null || node.date < earliest ? node.date : earliest
+    }, null)
+    return rawRows.filter(({ node, cell }) => {
+      if (cell.status !== 'missing-zero') return true
+      return earliestEvidenceDate !== null && node.date >= earliestEvidenceDate
     })
   }, [data, now, account.id])
 
   const gapCount = rows.filter(({ cell }) => cell.status !== 'recorded' && cell.status !== 'confirmed-absent').length
-  const shown = onlyGaps ? rows.filter(({ cell }) => cell.status !== 'recorded' && cell.status !== 'confirmed-absent') : rows
+  const effectiveOnlyGaps = onlyGaps && gapCount > 0
+  if (onlyGaps && gapCount === 0) setOnlyGaps(false)
+  const shown = effectiveOnlyGaps ? rows.filter(({ cell }) => cell.status !== 'recorded' && cell.status !== 'confirmed-absent') : rows
   const editDisabled = busy || dirty || !onSaveHistory
 
   return (
@@ -555,10 +567,10 @@ function AccountHistoryNodes({
         <div className="row">
           {rows.length > 0 && gapCount > 0 && (
             <div className="segmented" role="group" aria-label="篩選此帳戶時間節點">
-              <button type="button" className={!onlyGaps ? 'on' : ''} aria-pressed={!onlyGaps} onClick={() => setOnlyGaps(false)}>
+              <button type="button" className={!effectiveOnlyGaps ? 'on' : ''} aria-pressed={!effectiveOnlyGaps} onClick={() => setOnlyGaps(false)}>
                 全部
               </button>
-              <button type="button" className={onlyGaps ? 'on' : ''} aria-pressed={onlyGaps} onClick={() => setOnlyGaps(true)}>
+              <button type="button" className={effectiveOnlyGaps ? 'on' : ''} aria-pressed={effectiveOnlyGaps} onClick={() => setOnlyGaps(true)}>
                 只看缺漏 ({gapCount})
               </button>
             </div>

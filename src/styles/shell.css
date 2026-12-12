@@ -357,11 +357,11 @@
   }
 
   .content {
-    padding: 8px 16px calc(96px + env(safe-area-inset-bottom));
+    padding: 8px 16px calc(104px + env(safe-area-inset-bottom));
   }
 
   .shell-main .site-footer {
-    padding-bottom: calc(72px + env(safe-area-inset-bottom));
+    padding-bottom: calc(84px + env(safe-area-inset-bottom));
   }
 
   .page-head h2 {
@@ -375,8 +375,9 @@
     bottom: 0;
     z-index: 20;
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    padding: 4px 0 calc(4px + env(safe-area-inset-bottom));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 6px max(8px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
     background: var(--surface);
     border-top: 1px solid var(--hairline);
   }
@@ -385,7 +386,7 @@
     position: absolute;
     z-index: 0;
     pointer-events: none;
-    border-radius: 12px;
+    border-radius: 14px;
     background: var(--accent-wash);
     opacity: 0;
   }
@@ -398,13 +399,15 @@
     align-items: center;
     justify-content: center;
     gap: 4px;
-    min-height: 50px;
-    padding: 0;
+    min-height: 54px;
+    padding: 8px 4px 6px;
     border: 0;
-    border-radius: 0;
+    border-radius: 14px;
     background: none;
     font-size: 11px;
+    line-height: 1.25;
     color: var(--muted);
+    -webkit-tap-highlight-color: transparent;
   }
 
   .tab-bar button.active {
@@ -412,12 +415,29 @@
     font-weight: 700;
   }
 
+  .tab-bar .tab-icon-wrap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-width: 20px;
+    height: 20px;
+  }
+
   .tab-bar .nav-badge {
-    position: absolute;
-    top: 2px;
-    left: calc(50% + 6px);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    padding: 1px 5px;
+    border-radius: 999px;
+    background: var(--accent);
+    color: var(--accent-ink);
     font-size: 10px;
-    padding: 0 5px;
+    line-height: 1.2;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
   }
 
   .tab-icon {
@@ -453,7 +473,7 @@
     position: fixed;
     left: 12px;
     right: 12px;
-    bottom: calc(66px + env(safe-area-inset-bottom));
+    bottom: calc(76px + env(safe-area-inset-bottom));
     z-index: 21;
     display: flex;
     align-items: center;
@@ -481,7 +501,7 @@
 
   .content:has(~ .save-bar),
   .shell:has(.save-bar) .content {
-    padding-bottom: calc(160px + env(safe-area-inset-bottom));
+    padding-bottom: calc(168px + env(safe-area-inset-bottom));
   }
 }
 

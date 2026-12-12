@@ -1,7 +1,7 @@
 // Site-wide links and a tiny path router for the public notice pages.
 
 import { useSyncExternalStore } from 'react'
-import { withViewTransition } from './motion'
+import { withViewTransition, type MobileTabTransition } from './motion'
 
 export const SITE_HOST = 'wealthline.haomeh.com'
 export const SITE_URL = `https://${SITE_HOST}`
@@ -60,7 +60,7 @@ export function usePage(): PageKey | null {
 // entry is one of ours or a page from before the app was opened.
 const depth = (): number => (window.history.state as { depth?: number } | null)?.depth ?? 0
 
-export function navigate(to: string, { replace = false, scroll = 'top', focus, transition = !replace }: { replace?: boolean; scroll?: 'top' | 'preserve'; focus?: 'cashflow-records'; transition?: boolean } = {}) {
+export function navigate(to: string, { replace = false, scroll = 'top', focus, transition = !replace, mobileTransition }: { replace?: boolean; scroll?: 'top' | 'preserve'; focus?: 'cashflow-records'; transition?: boolean; mobileTransition?: MobileTabTransition } = {}) {
   if (to === window.location.pathname + window.location.search) return
   const run = () => {
     if (replace) window.history.replaceState({ depth: depth(), ...(focus && { focus }) }, '', to)
@@ -68,7 +68,7 @@ export function navigate(to: string, { replace = false, scroll = 'top', focus, t
     window.dispatchEvent(new window.PopStateEvent('popstate'))
     if (scroll === 'top') window.scrollTo({ top: 0 })
   }
-  if (transition) withViewTransition(run)
+  if (transition) withViewTransition(run, mobileTransition)
   else run()
 }
 
