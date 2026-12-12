@@ -4,6 +4,7 @@ import { useSlidingPill } from '../motion'
 import { ActionIcon } from './ActionIcon'
 import { Logo } from './Site'
 import './todoPolish.css'
+import './overviewHeroPolish.css'
 import type { HistoricalPoint } from '../quantityHistory'
 import { localDate, snapshotOf, totalPoints } from '../history'
 import { seriesFor, MODES, type Mode } from './historySeries'
@@ -26,6 +27,7 @@ import {
 } from '../model'
 import { colorize } from '../chartColors'
 import { DailyAssetChange } from './AssetChange'
+import { MonthlyAssetChange } from './MonthlyAssetChange'
 import { accountChange } from '../accountTrend'
 import { missingStatementAssets } from '../bankStatementAssets'
 import type { ColoredSlice } from '../chartColors'
@@ -220,6 +222,13 @@ export function Overview({ data: loaded, onGoHistory, onGoRates, onGoLiabilities
   const repaid = loan && loan.balance > 0 ? projectLiability(loan, now).principalRepaid / loan.balance : null
   const month = monthFlow.groups[0]
 
+  const trendControls = (
+    <div className="trend-controls">
+      <div className="segmented trend-mode" role="group" aria-label="顯示方式" ref={modeRef}><span className="motion-pill" aria-hidden="true" />{(Object.keys(MODES) as Mode[]).map(m => <button key={m} aria-pressed={m === mode} className={m === mode ? 'on' : ''} onClick={() => setMode(m)}>{MODES[m]}</button>)}</div>
+      <div className="segmented trend-range" role="group" aria-label="期間" ref={rangeRef}><span className="motion-pill" aria-hidden="true" />{(Object.keys(RANGES) as Range[]).map(r => <button key={r} aria-pressed={r === range} className={r === range ? 'on' : ''} onClick={() => setRange(r)}>{RANGES[r]}</button>)}</div>
+    </div>
+  )
+
   return (
     <div className="overview">
       <div className="page-head overview-head">
@@ -254,19 +263,37 @@ export function Overview({ data: loaded, onGoHistory, onGoRates, onGoLiabilities
       <div className="tiles overview-tiles">
         {/* Without debts the net worth equals the total above, so the timeline takes its place. */}
         <section className={`panel ${current && hasDebt ? 'span-3' : 'span-4'} snapshot-timeline`} aria-label="資產時間線">
-          <div className="trend-head">
-            {current ? <div className="hero asset-change-overview-hero">
-              <span className="eyebrow">總資產</span>
-              <div className="hero-figure num-serif">
-                <small>NT$</small>
-                {fmt(byCategory.total, 0)}
+          {current ? (
+            <>
+              <div className="overview-hero-band">
+                <div className="hero asset-change-overview-hero overview-hero-primary">
+                  <div className="overview-hero-eyebrow">
+                    <span className="eyebrow">總資產</span>
+                    <span className="overview-hero-date muted small">截至 {live.date.replaceAll('-', '/')}</span>
+                  </div>
+                  <div className="hero-figure num-serif">
+                    <small>NT$</small>
+                    {fmt(byCategory.total, 0)}
+                  </div>
+                </div>
+                <MonthlyAssetChange
+                  data={data}
+                  today={live}
+                  allocation={colorize(byCategory.slices, CATEGORIES)}
+                  totalAssets={byCategory.total}
+                />
               </div>
-            </div> : <div><span className="eyebrow">資產時間線</span><h3>{point.date.replaceAll('-', '/')}</h3></div>}
-            <div className="trend-controls">
-              <div className="segmented trend-mode" role="group" aria-label="顯示方式" ref={modeRef}><span className="motion-pill" aria-hidden="true" />{(Object.keys(MODES) as Mode[]).map(m => <button key={m} aria-pressed={m === mode} className={m === mode ? 'on' : ''} onClick={() => setMode(m)}>{MODES[m]}</button>)}</div>
-              <div className="segmented trend-range" role="group" aria-label="期間" ref={rangeRef}><span className="motion-pill" aria-hidden="true" />{(Object.keys(RANGES) as Range[]).map(r => <button key={r} aria-pressed={r === range} className={r === range ? 'on' : ''} onClick={() => setRange(r)}>{RANGES[r]}</button>)}</div>
+              <div className="trend-head trend-head-split">
+                <span className="eyebrow">資產走勢</span>
+                {trendControls}
+              </div>
+            </>
+          ) : (
+            <div className="trend-head">
+              <div><span className="eyebrow">資產時間線</span><h3>{point.date.replaceAll('-', '/')}</h3></div>
+              {trendControls}
             </div>
-          </div>
+          )}
           <TrendChart dates={chartPoints.map(p => p.date)} series={seriesFor(mode, chartPoints, accountNames)} area={mode === 'total'} />
           {/* The summary always names the node on screen, so a past date is visible even when the scrubber is closed. */}
           <details className={current ? 'timeline-browse' : 'timeline-browse viewing-past'}>

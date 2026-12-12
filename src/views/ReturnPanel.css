@@ -1,0 +1,345 @@
+.return-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.return-panel-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.return-panel-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.return-panel-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.return-panel-title-row h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.return-panel-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.return-panel-period {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-2);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.return-panel-toggle {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.return-panel-toggle:hover {
+  border-color: var(--accent);
+}
+
+.return-panel-toggle[aria-expanded='true'] {
+  background: var(--accent-wash);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.return-panel-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.return-panel-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border-radius: var(--subcard-radius);
+  background: var(--surface-2);
+  min-width: 0;
+}
+
+.return-panel-stat-label {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.return-panel-stat-sub {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.return-panel-stat-hint {
+  font-size: 11.5px;
+  color: var(--ink-2);
+  line-height: 1.4;
+}
+
+.return-panel-stat > strong {
+  font-family: var(--num);
+  font-size: 17px;
+  font-variant-numeric: lining-nums tabular-nums;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+}
+
+.return-panel [data-sign='up'] {
+  color: var(--good);
+}
+
+.return-panel [data-sign='down'] {
+  color: var(--critical);
+}
+
+.return-panel [data-sign='flat'] {
+  color: var(--ink-2);
+}
+
+.return-panel-note {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: var(--notice-radius);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.return-panel-error {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: var(--notice-radius);
+  background: var(--critical-wash);
+  color: var(--critical);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.return-panel-reason {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: var(--notice-radius);
+  background: var(--warn-wash);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.return-panel-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+}
+
+.return-panel-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.return-panel-section h4 {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.return-panel-form {
+  display: grid;
+  gap: 10px;
+  align-items: end;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--subcard-radius);
+  background: var(--surface);
+}
+
+.return-panel-opening-form {
+  grid-template-columns: minmax(150px, 1fr) minmax(130px, 1fr) auto;
+}
+
+.return-panel-dividend-form {
+  grid-template-columns: minmax(150px, 1fr) minmax(120px, 1fr) minmax(130px, 1fr) auto;
+}
+
+.return-panel-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.return-panel-field label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.return-panel-field input {
+  width: 100%;
+  min-width: 0;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.return-panel-field input[aria-invalid='true'] {
+  border-color: var(--critical);
+  background: var(--critical-wash);
+}
+
+.return-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.return-panel-clear {
+  color: var(--ink-2);
+}
+
+.return-panel-clear:hover:not(:disabled) {
+  color: var(--critical);
+}
+
+.return-panel-dividends-wrap {
+  overflow-x: auto;
+}
+
+.return-panel-dividends-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: lining-nums tabular-nums;
+  font-size: 13.5px;
+}
+
+.return-panel-dividends-table th,
+.return-panel-dividends-table td {
+  padding: 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.return-panel-dividends-table th {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+
+.return-panel-dividends-table .num {
+  text-align: right;
+}
+
+.return-panel-delete {
+  padding: 4px 10px;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.return-panel-delete:hover:not(:disabled) {
+  color: var(--critical);
+}
+
+.return-panel-empty {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+@media (max-width: 720px) {
+  .return-panel-metrics {
+    grid-template-columns: 1fr;
+  }
+
+  .return-panel-opening-form,
+  .return-panel-dividend-form {
+    grid-template-columns: 1fr;
+  }
+
+  .return-panel-field input {
+    font-size: 16px;
+  }
+
+  .return-panel-actions {
+    width: 100%;
+  }
+
+  .return-panel-actions button {
+    flex: 1 1 auto;
+  }
+
+  .return-panel-dividends-table,
+  .return-panel-dividends-table tbody,
+  .return-panel-dividends-table tr {
+    display: block;
+    width: 100%;
+  }
+
+  .return-panel-dividends-table thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+
+  .return-panel-dividends-table tr + tr {
+    margin-top: 10px;
+    padding-top: 8px;
+    border-top: 1px solid var(--hairline);
+  }
+
+  .return-panel-dividends-table td {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 5px 0;
+    border-bottom: 0;
+    text-align: right;
+  }
+
+  .return-panel-dividends-table td[data-label]::before {
+    content: attr(data-label);
+    color: var(--ink-2);
+    font-size: 12.5px;
+    text-align: left;
+  }
+}

@@ -54,7 +54,7 @@ export async function fetchHoldingQuotes(data: WealthData): Promise<{ quotes: Ma
       .filter((p) => p.type === 'holding' && !p.priceManual && p.symbol)
       .map(async (p) => {
         const q = await lookupQuote(p.symbol, a.country, a.category.includes('加密'))
-        if (q) quotes.set(p.id, q)
+        if (q && ((p.averageCost === undefined && !p.tradeBook && !p.returnInputs) || q.currency === p.currency)) quotes.set(p.id, q)
         else failed.push(displaySymbol(p.symbol))
       }),
   )
@@ -69,6 +69,8 @@ export function applyQuotes(data: WealthData, quotes: Map<string, Quote>, at: st
       ...a,
       positions: a.positions.map((p) => {
         const q = quotes.get(p.id)
+        // Cost may have been entered while this quote was in flight.
+        if (q && (p.averageCost !== undefined || p.tradeBook || p.returnInputs) && q.currency !== p.currency) return p
         // Skip positions the user switched to manual pricing while the lookup ran.
         return q && !p.priceManual ? { ...p, price: q.price, currency: q.currency, name: q.name, priceUpdatedAt: at } : p
       }),

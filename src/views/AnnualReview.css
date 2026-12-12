@@ -1,0 +1,170 @@
+/* Scoped styles for AnnualReview (light/dark via base.css tokens). */
+
+.annual-review {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  margin-bottom: 16px;
+}
+
+.annual-review-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.annual-review-title-group {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.annual-review-title-group h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.annual-review-coverage {
+  font-size: 12px;
+  color: var(--ink-2);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.annual-review-totals {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  font-size: 12px;
+  color: var(--ink-2);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.annual-review-totals strong {
+  font-family: var(--num);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.annual-review-totals strong[data-sign="up"] {
+  color: var(--good);
+}
+
+.annual-review-totals strong[data-sign="down"] {
+  color: var(--critical);
+}
+
+.annual-review-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.annual-review-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  min-width: 0;
+  min-height: 76px;
+  padding: 12px 14px;
+  border-radius: var(--subcard-radius);
+  border: 1px solid var(--hairline);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+button.annual-review-drilldown {
+  cursor: pointer;
+}
+
+button.annual-review-drilldown:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-wash) 45%, var(--surface-2));
+}
+
+button.annual-review-drilldown:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.annual-review-card.is-empty {
+  background: var(--surface);
+  border-style: dashed;
+  color: var(--muted);
+}
+
+.annual-review-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+
+.annual-review-value {
+  font-family: var(--num);
+  font-size: 20px;
+  font-weight: 600;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--ink);
+}
+
+.annual-review-value[data-sign="up"] {
+  color: var(--good);
+}
+
+.annual-review-value[data-sign="down"] {
+  color: var(--critical);
+}
+
+.annual-review-card.is-empty .annual-review-value {
+  font-family: inherit;
+  font-size: 15px;
+  color: var(--muted);
+}
+
+.annual-review-sub {
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--ink-2);
+}
+
+.annual-review-card.is-empty .annual-review-sub {
+  color: var(--muted);
+}
+
+.annual-review-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+@media (max-width: 780px) {
+  .annual-review-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .annual-review-networth {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (max-width: 560px) {
+  .annual-review-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .annual-review-networth {
+    grid-column: auto;
+  }
+}

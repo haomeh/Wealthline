@@ -19,6 +19,8 @@ import {
 } from '../model'
 import { displaySymbol, lookupQuote } from '../quotes'
 import { ChangeList } from './History'
+import { TradeLedger } from './TradeLedger'
+import { HoldingPerformance } from './HoldingPerformance'
 import { NumberInput } from './NumberInput'
 import { PositionHistory } from './PositionHistory'
 import { QuantityEditor } from './QuantityHistory'
@@ -175,7 +177,8 @@ export function AccountDetail({ data, account: a, onChange, onEdit, onBack, onRe
                             {diff !== null && <div className="unsaved-mark small">● 數量 {diff > 0 ? '+' : '−'}{fmt(Math.abs(diff))}（未儲存）</div>}
                           </td>
                           <td className="num">
-                            <NumberInput className="cell-input" value={p.quantity} onCommit={(v) => setPosition({ ...p, quantity: v })} size={10} />
+                            {p.tradeBook || p.returnInputs ? <span title="已設定交易或績效資料，請透過投資交易調整股數">{p.quantity}</span> :
+                              <NumberInput className="cell-input" value={p.quantity} onCommit={(v) => setPosition({ ...p, quantity: v })} size={10} />}
                           </td>
                           <td className="num">
                             <PriceCell position={p} onChange={setPosition} />
@@ -188,7 +191,11 @@ export function AccountDetail({ data, account: a, onChange, onEdit, onBack, onRe
                             <button
                               className="icon"
                               aria-label="刪除"
-                              onClick={() => setPositions(a.positions.filter((x) => x.id !== p.id))}
+                              onClick={() => {
+                                if ((!p.tradeBook && !p.returnInputs) || confirm(`刪除 ${p.symbol} 也會移除交易、股息與績效紀錄。確定刪除？`)) {
+                                  setPositions(a.positions.filter((x) => x.id !== p.id))
+                                }
+                              }}
                             >
                               ×
                             </button>
@@ -208,6 +215,11 @@ export function AccountDetail({ data, account: a, onChange, onEdit, onBack, onRe
             </section>
           )}
 
+          {(a.kind === 'investment' || holdings.length > 0) && (
+            <HoldingPerformance data={data} holdings={holdings} onChangePosition={setPosition} />
+          )}
+
+          {holdings.length > 0 && <TradeLedger key={a.id} holdings={holdings} onChangePosition={setPosition} />}
           {balances}
 
           <AccountHistoryNodes

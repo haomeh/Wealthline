@@ -235,6 +235,7 @@ function DeleteAccountDialog({ account, onConfirm, onCancel }: { account: Accoun
   return (
     <dialog ref={ref} className="review confirm-delete" onCancel={(event) => { event.preventDefault(); onCancel() }} aria-labelledby="delete-account-title" aria-describedby="delete-account-detail">
       <h3 id="delete-account-title">刪除帳戶「{account.name}」？</h3>
+      {account.positions.some(p => p.tradeBook || p.returnInputs) && <p className="notice">此帳戶的投資交易、股息與績效紀錄也會一併刪除。</p>}
       <div id="delete-account-detail">
         <p className="delete-impact">
           {account.positions.length

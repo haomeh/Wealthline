@@ -130,3 +130,27 @@ test('dividends and interest show as their own total with income; a failed rate 
     assert.match(document.querySelector('[aria-label="各幣別原幣合計"]').textContent, /SGD 收入 300(\.00)?/)
   } finally { Date.now = realNow }
 })
+
+test('January insights use December and drill into spending across all sources', async () => {
+  window.history.replaceState({}, '', '/cashflow?month=2026-01&source=bank')
+  const meal = (date, amount) => ({ id: date, date, amount, card: 'Test', currency: 'TWD', category: '餐飲', description: 'Meal' })
+  await open({ data: { ...data, bankTransactions: [], expenses: [meal('2025-12-05', 1200), meal('2026-01-05', 7500)] } })
+  const panel = document.querySelector('[aria-label="月度收支洞察"]')
+  assert.match(panel.textContent, /6,300/)
+  const button = [...panel.querySelectorAll('button')].find(b => b.textContent.includes('餐飲'))
+  await act(() => button.click())
+  const params = new URLSearchParams(window.location.search)
+  assert.equal(params.get('month'), '2026-01')
+  assert.equal(params.get('category'), 'dining')
+  assert.equal(params.get('metric'), 'consumption')
+  assert.equal(params.has('source'), false)
+})
+
+test('annual review opens a recorded month without retaining stale filters', async () => {
+  window.history.replaceState({}, '', '/cashflow?range=year&year=2025&metric=income&source=card')
+  const credit = { ...bank('salary', '2025-04-11', 40000), currency: 'TWD' }
+  await open({ data: { ...data, history: { snapshots: [], changes: [] }, accounts: [], bankTransactions: [credit] } })
+  const panel = document.querySelector('[aria-label="年度財務回顧"]')
+  await act(() => panel.querySelector('button').click())
+  assert.equal(window.location.search, '?month=2025-04')
+})

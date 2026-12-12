@@ -1,3 +1,5 @@
+import { parseReturnInputs, type ReturnInputs } from './holdingReturns'
+import { parseTradeBook, replayTrades, type TradeBook } from './trades'
 import { parseBankStatementBalances, type BankStatementBalance } from './bankStatementAssets'
 // Shape of the JSON file stored in the user's Drive. Bump `version` on breaking changes.
 
@@ -65,6 +67,9 @@ export interface Position {
   name?: string // security name from the quote
   priceManual?: boolean // the user typed the price; automatic updates leave it alone
   priceUpdatedAt?: string
+  returnInputs?: ReturnInputs
+  tradeBook?: TradeBook
+  averageCost?: number // optional cost basis per unit (holding only)
   addedAt?: string // first save that included it; unknown for ones saved before this was kept
 }
 
@@ -184,7 +189,7 @@ export function parseWealthData(raw: unknown, source: keyof typeof SOURCES = 'dr
     throw new Error(`${SOURCES[source][0]}格式不正確：${why}。${SOURCES[source][1]}`)
   }
   const obj = (typeof raw === 'object' && raw !== null ? raw : fail('不是 JSON 物件')) as Record<string, unknown>
-  if (!(typeof obj.version === 'number' && Number.isInteger(obj.version) && obj.version >= 1 && obj.version <= 17)) fail(`不支援的版本 ${String(obj.version)}`)
+  if (!(typeof obj.version === 'number' && Number.isInteger(obj.version) && obj.version >= 1 && obj.version <= 18)) fail(`不支援的版本 ${String(obj.version)}`)
   if (!Array.isArray(obj.accounts)) fail('缺少 accounts 陣列')
 
   const str = (v: unknown, fallback = '') => (typeof v === 'string' ? v.trim() : fallback)
@@ -211,17 +216,44 @@ export function parseWealthData(raw: unknown, source: keyof typeof SOURCES = 'dr
         const pw = `${where}（${str(a.name)}）的第 ${j + 1} 筆資料`
         const p = (typeof pi === 'object' && pi !== null ? pi : fail(`${pw}不是物件`)) as Record<string, unknown>
         const type = p.type === 'holding' ? 'holding' : 'cash'
+        const averageCost = type === 'holding' && p.averageCost !== undefined
+          ? (typeof p.averageCost === 'number' && Number.isFinite(p.averageCost) && p.averageCost > 0
+              ? p.averageCost
+              : fail(`${pw}的平均成本必須是大於 0 的數字`))
+          : undefined
+        const quantity = num(p.quantity, `${pw}的數量`)
+        let returnInputs: ReturnInputs | undefined
+        if (p.returnInputs !== undefined) {
+          if (type !== 'holding' || !str(p.symbol) || !str(p.currency)) fail(`${pw}缺少績效標的或幣別`)
+          try { returnInputs = parseReturnInputs(p.returnInputs) }
+          catch { fail(`${pw}績效基準或股息資料無效`) }
+        }
+        let tradeBook: TradeBook | undefined
+        if (p.tradeBook !== undefined) {
+          if (type !== 'holding' || !str(p.symbol) || !str(p.currency)) fail(`${pw}缺少交易標的或幣別`)
+          try {
+            tradeBook = parseTradeBook(p.tradeBook)
+            if (!tradeBook.trades.length) throw new Error('缺少交易')
+            const result = replayTrades(tradeBook)
+            if (result.quantity !== quantity || result.averageCost !== averageCost) throw new Error('持倉數量或平均成本與交易不符')
+          } catch (error) {
+            fail(`${pw}交易紀錄無效：${error instanceof Error ? error.message : '無法解析'}`)
+          }
+        }
         return {
           id: str(p.id) || newId(),
           type,
           currency: str(p.currency).toUpperCase() || BASE_CURRENCY,
           symbol: str(p.symbol),
-          quantity: num(p.quantity, `${pw}的數量`),
+          quantity,
           price: type === 'cash' ? 1 : num(p.price, `${pw}的單價`),
           ...(type === 'holding' && {
             name: str(p.name) || undefined,
             priceManual: p.priceManual === true || undefined,
             priceUpdatedAt: str(p.priceUpdatedAt) || undefined,
+            ...(returnInputs && { returnInputs }),
+            ...(tradeBook && { tradeBook }),
+            ...(averageCost !== undefined && { averageCost }),
           }),
           addedAt: str(p.addedAt) || undefined,
         }
@@ -265,7 +297,7 @@ export function parseWealthData(raw: unknown, source: keyof typeof SOURCES = 'dr
   }
   return {
     ...(monthlyReviews !== undefined && { monthlyReviews }),
-    version: dataVersion({ monthlyReviews, bankStatementBalances, version: obj.version as DataVersion, expenses, expenseCategoryRules, statementPasswords, bankTransactionAccounts: obj.bankTransactionAccounts, bankTransactions: obj.bankTransactions, bankCategoryRules: obj.bankCategoryRules }, { legacyHistory: false }),
+    version: dataVersion({ accounts, monthlyReviews, bankStatementBalances, version: obj.version as DataVersion, expenses, expenseCategoryRules, statementPasswords, bankTransactionAccounts: obj.bankTransactionAccounts, bankTransactions: obj.bankTransactions, bankCategoryRules: obj.bankCategoryRules }, { legacyHistory: false }),
     updatedAt: str(obj.updatedAt) || new Date().toISOString(),
     fxRates,
     fxManual,

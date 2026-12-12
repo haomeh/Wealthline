@@ -1,0 +1,219 @@
+/* Scoped styles for the Cashflow InvestmentIncome summary panel (light/dark via base.css tokens). */
+
+.investment-income-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  margin-bottom: 16px;
+}
+
+.investment-income-panel[data-stale] {
+  opacity: 0.55;
+  transition: opacity 0.15s;
+}
+
+.investment-income-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.investment-income-title-group {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+}
+
+.investment-income-title-group h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.investment-income-period {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.investment-income-total-group {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+
+.investment-income-total {
+  font-family: var(--num);
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: lining-nums tabular-nums;
+  color: var(--ink);
+}
+
+.investment-income-total[data-sign="down"] {
+  color: var(--critical);
+}
+
+.investment-income-total-empty {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.investment-income-count {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.investment-income-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.investment-income-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: var(--subcard-radius);
+  border: 1px solid var(--hairline);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+button.investment-income-item {
+  cursor: pointer;
+}
+
+button.investment-income-item:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-wash) 45%, var(--surface-2));
+}
+
+button.investment-income-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+button.investment-income-item:disabled {
+  cursor: default;
+}
+
+.investment-income-item.is-empty {
+  background: var(--surface);
+  border-style: dashed;
+  color: var(--muted);
+}
+
+.investment-income-item-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.investment-income-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.investment-income-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.investment-income-item.is-empty .investment-income-name {
+  color: var(--ink-2);
+}
+
+.investment-income-item-meta {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+.investment-income-item-value {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-shrink: 0;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.investment-income-item-amount {
+  font-family: var(--num);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.investment-income-item-amount[data-sign="down"] {
+  color: var(--critical);
+}
+
+button.investment-income-item .investment-income-item-value::after {
+  content: '›';
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+}
+
+.investment-income-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.investment-income-status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 12px;
+  border-radius: var(--subcard-radius);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.investment-income-status.is-error {
+  background: var(--critical-wash);
+  color: var(--critical);
+}
+
+.investment-income-raw {
+  margin: 0;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+
+@media (max-width: 599px) {
+  .investment-income-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .investment-income-item {
+    padding: 10px 12px;
+  }
+}

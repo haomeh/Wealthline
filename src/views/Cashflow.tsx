@@ -18,6 +18,9 @@ import { QuickClassify } from './QuickClassify'
 import { quickQueue } from '../quickClassify'
 import { CashflowDataStatus } from './CashflowDataStatus'
 import { CurrencyTotals } from './CurrencyTotals'
+import { InvestmentIncome } from './InvestmentIncome'
+import { AnnualReview } from './AnnualReview'
+import { MonthlyInsights } from './MonthlyInsights'
 
 interface Props {
   data: WealthData
@@ -92,8 +95,16 @@ function LiveCashflow({ data, onChange, busy = false, dirty, sessionIdentity, ca
   // The chosen month is one of the twelve already converted for the bars, so picking a bar swaps the numbers
   // in place instead of waiting for another exchange-rate round trip.
   const barsNow = bars.groups[0]
-  const monthGroup = useMemo(() => period.selection.range === 'month' ? monthOf(barsNow, period.endMonth) : undefined, [barsNow, period.selection.range, period.endMonth])
+  const selectedMonth = query.range === 'month' ? period.endMonth : undefined
+  const monthGroup = useMonthOf(barsNow, selectedMonth)
   const group = monthGroup ?? groups[0]
+  // January's baseline is outside the chart. A failed rate for an unrelated
+  // month should not prevent comparing two independently convertible months.
+  const previousMonth = selection.month === 1 ? monthKey(selection.year - 1, 12) : monthKey(selection.year, selection.month - 1)
+  const compareMonth = query.range === 'month' && query.panel === 'records' && readiness === 'ready' && !months && !!group
+  const separateBaseline = compareMonth && period.endMonth !== '0001-01' && (selection.month === 1 || !!bars.error)
+  const baseline = useTwdCashflow(separateBaseline ? input : {}, separateBaseline ? previousMonth : period.endMonth, 1, period.today)
+  const previousGroup = useMonthOf(barsNow, compareMonth && !separateBaseline ? previousMonth : undefined)
   // The records use the same rates, so their totals show with the tiles instead of after the month's own conversion.
   const recordFx = monthGroup ? bars.fx : fx
   // While a new period converts, the last numbers stay up (dimmed) instead of the page emptying and refilling.
@@ -142,6 +153,18 @@ function LiveCashflow({ data, onChange, busy = false, dirty, sessionIdentity, ca
       {!rawGroups.length && <section className="panel cashflow-no-record"><p className="muted">{period.label}無紀錄，不代表收支為零。{shownBars ? '其他月份仍照常顯示。' : ''}</p>
         {period.latestMonth && <button onClick={() => period.showMonth(period.latestMonth!)}>查看 {Number(period.latestMonth.slice(0, 4))} 年 {Number(period.latestMonth.slice(5, 7))} 月</button>}
       </section>}
+      {group && !stale && readiness === 'ready' && !months && query.panel === 'records' && (
+        query.range === 'year' ? (
+          <AnnualReview group={group} year={selection.year} today={period.today} data={data}
+            onMonth={month => onQuery({range:'month',month,source:'all',metric:'all',panel:'records',page:1})} />
+        ) : query.range === 'month' && !bars.loading && (
+          baseline.loading ? <p role="status">正在換算上月收支…</p>
+          : baseline.error ? <p role="alert">上月匯率換算失敗，暫時無法比較。<button onClick={baseline.retry}>重試上月匯率</button></p>
+          : <MonthlyInsights current={group} previous={separateBaseline ? baseline.groups[0] : previousGroup}
+              month={period.endMonth} today={period.today}
+              onCategory={category => choose({...query,source:'all',metric:'consumption',category:categoryToken(category),page:1})} />
+        )
+      )}
       {(shown || shownBars) && <div className="tiles cashflow-tiles" aria-busy={stale} data-stale={stale || undefined}>
         {shown && <>
           <section className="panel span-2 cashflow-phone-summary mobile-only" aria-label="收支摘要">
@@ -193,6 +216,20 @@ function LiveCashflow({ data, onChange, busy = false, dirty, sessionIdentity, ca
 
         </>}
       </div>}
+      <InvestmentIncome
+        label={period.label}
+        group={shown}
+        rawGroups={rawGroups}
+        readiness={readiness}
+        ledgerError={ledgerError}
+        fxLoading={loading || (period.selection.range === 'month' && bars.loading)}
+        fxError={(!shown && needsFx && error) || (!shown && bars.needsFx && bars.error) || undefined}
+        stale={stale}
+        onRetryFx={() => { retry(); bars.retry() }}
+        onRetryLedger={onRetryLedger}
+        onSelectCategory={(token) => { if (!stale) choose({ ...query, metric: 'income', category: token, source: query.source === 'card' ? 'all' : query.source, panel: 'records', page: 1 }) }}
+        onSelectIncome={() => { if (!stale) choose({ ...query, metric: 'income', category: undefined, source: query.source === 'card' ? 'all' : query.source, panel: 'records', page: 1 }) }}
+      />
       <CashflowRecords editing={editing} query={query} fx={recordFx} readiness={readiness} ledgerError={ledgerError} onRetry={onRetryLedger} onQuery={onQuery} focusSelection={focusSelection} expand={barPicked} period={period} data={data} loading={readiness!=='ready'} onGoExpenses={onGoExpenses} onGoBankTransactions={onGoBankTransactions} />
       {shown?.investmentRecovery.hasRecords && <p className="notice small" role="note">投資回收款：可能包含投入本金，不代表投資收益</p>}
       <details className="cashflow-footnote muted small"><summary>金額怎麼算</summary><p>依已匯入紀錄，不代表完整月份。{period.isCurrentMonth ? '本月尚未結束。' : ''}金額統一換算 TWD，依各月月底已完成匯率；本月採最新已完成匯率（最多回溯 7 日）。</p></details>
@@ -210,6 +247,11 @@ function trendWindow(period: CashflowPeriodState): { end: string; period: Cashfl
 
 // Dividends and interest in the period: income that came from holdings rather than work.
 const passiveIncome = (group: CashflowCurrencySummary) => group.incomeCategories.filter(c => c.category === '股利' || c.category === '利息').reduce((n, c) => n + c.net, 0)
+
+// The retained chart state compares groups by reference while rates load.
+function useMonthOf(year: CashflowCurrencySummary | undefined, month: string | undefined) {
+  return useMemo(() => month ? monthOf(year, month) : undefined, [year, month])
+}
 
 // One month of an already converted year as a group of its own; undefined when the month has no records.
 function monthOf(year: CashflowCurrencySummary | undefined, month: string): CashflowCurrencySummary | undefined {

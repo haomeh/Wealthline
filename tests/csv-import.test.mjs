@@ -96,6 +96,21 @@ test('bank rows: directions, classifications and closing balances', () => {
   assert.match(found[2], /^第 4 列：同帳戶同日同幣別的期末餘額不一致/)
 })
 
+test('position imports and quote refreshes cannot silently change the unit of a manual average cost', async () => {
+  const quotes = await server.ssrLoadModule('/src/quotes.ts')
+  const p = { id: 'voo', type: 'holding', currency: 'USD', symbol: 'VOO', quantity: 10, price: 500, averageCost: 410 }
+  const data = { ...model.emptyData(), accounts: [{ id: 'a', name: 'US', kind: 'investment', country: 'US', category: '海外股票', positions: [p] }] }
+  const upload = currency => sheet.importPositionCsv(data, lines('type,account,kind,country,category,currency,symbol,quantity,price',
+    `position,US,investment,,,${currency},voo,12,505`))
+  assert.equal(upload('USD').data.accounts[0].positions[0].averageCost, 410)
+  assert.match(upload('EUR').errors[0].message, /成本/)
+  assert.equal(upload('EUR').data, data)
+  const refresh = currency => quotes.applyQuotes(data, new Map([['voo', { currency, price: 520 }]]), '2026-12-12T01:00:00Z').accounts[0].positions[0]
+  assert.deepEqual(refresh('EUR'), p)
+  assert.equal(refresh('USD').price, 520)
+  assert.equal(refresh('USD').averageCost, 410)
+})
+
 test('position CSV replaces a named account, keeping held positions, and adds new accounts', () => {
   const data = { ...model.emptyData(), accounts: [{ id: 'acc-1', name: 'HSBC SG', kind: 'bank', country: 'SG', category: '現金與外幣活存', positions: [
     { id: 'cash-sgd', type: 'cash', currency: 'SGD', symbol: '', quantity: 100, price: 1, addedAt: '2026-01-01' },
