@@ -305,6 +305,12 @@ button.add-currency-toggle {
   font-variant-numeric: tabular-nums;
 }
 
+.tip-row .tip-delta {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.88em;
+  opacity: 0.86;
+}
+
 .legend.inline {
   display: flex;
   flex-wrap: wrap;

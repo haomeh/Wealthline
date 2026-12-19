@@ -43,27 +43,33 @@ export function Sparkline({ values, points, currency = 'NT$', label }: { values?
         if (e.key === 'Escape') setHoverIndex(null)
       }}
     >
-      <svg
-        className="sparkline"
-        viewBox="0 0 1000 240"
-        preserveAspectRatio="none"
-        role="img"
-        aria-label={label}
-        onPointerDown={interactive ? (e) => setHoverIndex(pickIndex(e)) : undefined}
-        onPointerMove={interactive ? (e) => setHoverIndex(pickIndex(e)) : undefined}
-        onPointerLeave={interactive ? (e) => {
-          if (e.pointerType !== 'touch') setHoverIndex(null)
-        } : undefined}
-      >
-        <path d={`${line} L1000 240 L0 240 Z`} className="sparkline-area" />
-        <path d={line} className="sparkline-line" vectorEffect="non-scaling-stroke" />
-        {active !== null && (
-          <g>
+      <div className="sparkline-stage">
+        <svg
+          className="sparkline"
+          viewBox="0 0 1000 240"
+          preserveAspectRatio="none"
+          role="img"
+          aria-label={label}
+          onPointerDown={interactive ? (e) => setHoverIndex(pickIndex(e)) : undefined}
+          onPointerMove={interactive ? (e) => setHoverIndex(pickIndex(e)) : undefined}
+          onPointerLeave={interactive ? (e) => {
+            if (e.pointerType !== 'touch') setHoverIndex(null)
+          } : undefined}
+        >
+          <path d={`${line} L1000 240 L0 240 Z`} className="sparkline-area" />
+          <path d={line} className="sparkline-line" vectorEffect="non-scaling-stroke" />
+          {active !== null && (
             <line className="sparkline-crosshair" x1={coords[active].x} x2={coords[active].x} y1={10} y2={230} vectorEffect="non-scaling-stroke" />
-            <ellipse className="sparkline-dot" cx={coords[active].x} cy={coords[active].y} rx={12} ry={28} />
-          </g>
+          )}
+        </svg>
+        {active !== null && (
+          <span
+            className="sparkline-dot"
+            aria-hidden="true"
+            style={{ left: `${(coords[active].x / 1000) * 100}%`, top: `${(coords[active].y / 240) * 100}%` }}
+          />
         )}
-      </svg>
+      </div>
       {interactive && (
         <div className="sparkline-readout" aria-live="polite">
           {current ? (

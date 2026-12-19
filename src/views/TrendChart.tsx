@@ -52,6 +52,22 @@ const shortDate = (d: string, withYear: boolean) => {
   return withYear ? `${y}/${Number(m)}/${Number(day)}` : `${Number(m)}/${Number(day)}`
 }
 
+const prevValueOf = (values: (number | null)[], index: number): number | null => {
+  for (let j = index - 1; j >= 0; j--) {
+    const v = values[j]
+    if (v !== null && Number.isFinite(v)) return v
+  }
+  return null
+}
+
+const formatDelta = (current: number, previous: number, currency: string, digits: number, withPrefix: boolean): string => {
+  const diff = current - previous
+  const sign = diff > 0 ? '+' : diff < 0 ? '−' : ''
+  const pct = previous !== 0 ? (diff / Math.abs(previous)) * 100 : null
+  const pctText = pct !== null ? ` (${sign}${Math.abs(pct).toFixed(1)}%)` : ''
+  return `${withPrefix ? '較前點 ' : ''}${sign}${currency} ${fmt(Math.abs(diff), digits)}${pctText}`
+}
+
 // Values over time on one shared axis, with a crosshair that lists every series on hover.
 export function TrendChart({ dates, series, area = false, label = '資產走勢圖', currency = 'NT$', monthly = false, onSelect }: { dates: string[]; series: Series[]; area?: boolean; label?:string; currency?:string; monthly?:boolean; onSelect?:(date:string)=>void }) {
   const [ref, width] = useWidth<HTMLDivElement>()
@@ -165,13 +181,23 @@ export function TrendChart({ dates, series, area = false, label = '資產走勢�
           <strong>{monthly ? dates[hover].slice(0,7).replace('-', ' / ') : shortDate(dates[hover], true)}</strong>
           {[...series]
             .sort((a, b) => (b.values[hover] ?? -Infinity) - (a.values[hover] ?? -Infinity))
-            .map((s) => (
-              <span key={s.key} className="tip-row">
-                {series.length > 1 && <i style={{ background: s.color }} />}
-                {series.length > 1 && <span className="label">{s.label}</span>}
-                <span className="value">{s.values[hover] === null ? monthly ? '無紀錄' : '資料不完整' : `${currency} ${fmt(s.values[hover], monthly ? 2 : 0)}`}</span>
-              </span>
-            ))}
+            .map((s) => {
+              const val = s.values[hover]
+              const prevVal = val !== null && Number.isFinite(val) ? prevValueOf(s.values, hover) : null
+              const digits = monthly ? 2 : 0
+              return (
+                <span key={s.key} className="tip-row">
+                  {series.length > 1 && <i style={{ background: s.color }} />}
+                  {series.length > 1 && <span className="label">{s.label}</span>}
+                  <span className="value">{val === null ? monthly ? '無紀錄' : '資料不完整' : `${currency} ${fmt(val, digits)}`}</span>
+                  {val !== null && Number.isFinite(val) && (
+                    prevVal !== null
+                      ? <span className={`tip-delta${val - prevVal > 0 ? ' up' : val - prevVal < 0 ? ' down' : ''}`}>{formatDelta(val, prevVal, currency, digits, series.length === 1)}</span>
+                      : series.length === 1 && dates.length > 1 && <span className="tip-delta">首筆紀錄</span>
+                  )}
+                </span>
+              )
+            })}
         </div>
       )}
       {series.length > 1 && (

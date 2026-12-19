@@ -226,6 +226,9 @@ test('Sparkline shows date, value, and delta from previous point on pointer inte
   })
   await fire('pointerdown', 100, 'touch')
   assert.match(document.querySelector('.sparkline-readout').textContent, /2026\/11\/15.*NT\$ 125,000.*較前筆 \+NT\$ 25,000 \(\+25\.0%\)/)
+  const dot = document.querySelector('.sparkline-dot')
+  assert.ok(dot && dot.tagName.toLowerCase() === 'span')
+  assert.equal(dot.style.left, '50%')
   // Lifting a touch finger keeps the inspected point visible.
   await fire('pointerout', 100, 'touch')
   assert.match(document.querySelector('.sparkline-readout').textContent, /2026\/11\/15/)
@@ -254,8 +257,38 @@ test('TrendChart activates tooltip on touch pointerdown and keeps it on touch po
   })
   await fire('pointerdown', 390, 'touch')
   assert.match(document.querySelector('.trend-tip')?.textContent ?? '', /2026\/11\/15/)
+  assert.match(document.querySelector('.trend-tip')?.textContent ?? '', /較前點 \+NT\$ 500 \(\+50\.0%\)/)
+  await fire('pointerdown', 50, 'touch')
+  assert.match(document.querySelector('.trend-tip')?.textContent ?? '', /2026\/11\/1.*首筆紀錄/)
+  await fire('pointerdown', 390, 'touch')
   await fire('pointerout', 390, 'touch')
   assert.match(document.querySelector('.trend-tip')?.textContent ?? '', /2026\/11\/15/)
+})
+
+test('TrendChart shows signed delta from previous non-null point in single and multi-series tooltips', async () => {
+  globalThis.ResizeObserver = class {
+    constructor(cb) { this.cb = cb }
+    observe() { this.cb([{ contentRect: { width: 400 } }]) }
+    disconnect() {}
+  }
+  await mount(createElement(TrendChart, {
+    dates: ['2026-11-01', '2026-11-10', '2026-11-20'],
+    series: [
+      { key: 'a', label: '帳戶 A', color: '#2b6cb0', values: [1000, null, 800] },
+      { key: 'b', label: '帳戶 B', color: '#38a169', values: [2000, 2500, 2500] },
+    ],
+  }))
+  const hit = document.querySelector('.trend svg rect[fill="transparent"]')
+  hit.getBoundingClientRect = () => ({ left: 50, width: 344, top: 0, height: 260, right: 394, bottom: 260 })
+  await act(async () => {
+    const ev = new dom.window.MouseEvent('pointermove', { bubbles: true, clientX: 390 })
+    Object.defineProperty(ev, 'pointerType', { value: 'mouse' })
+    hit.dispatchEvent(ev)
+  })
+  const rows = [...document.querySelectorAll('.trend-tip .tip-row')].map((el) => el.textContent)
+  assert.equal(rows.length, 2)
+  assert.match(rows[0], /帳戶 B.*NT\$ 2,500.*NT\$ 0 \(0\.0%\)/)
+  assert.match(rows[1], /帳戶 A.*NT\$ 800.*−NT\$ 200 \(−20\.0%\)/)
 })
 
 test('QuantityHistory calendar highlights recorded days, periods, and lets empty days start prefilled entry', async () => {
