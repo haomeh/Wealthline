@@ -14,18 +14,46 @@ const FACTORS = [
   { key: 'quantity', label: '餘額／持倉調整' },
 ] as const
 
-// Compare only an original snapshot from the actual local calendar yesterday.
-// Historical valuation, interpolation and carried account values are not daily evidence.
+const dayNumber = (isoDate: string) => {
+  const [y, m, d] = isoDate.split('-').map(Number)
+  return Date.UTC(y, m - 1, d) / 86_400_000
+}
+
+const isBaselineCandidate = (candidate: HistoricalPoint, today: Snapshot, attribution: AssetAttribution): boolean => {
+  if (candidate.manual || candidate.periodDerived || candidate.filled?.length) return false
+  if (candidate.total === null || !Number.isFinite(candidate.total)) return false
+  if (!candidate.accounts.every(a => a.value !== null && Number.isFinite(a.value))) return false
+  const sum = candidate.accounts.reduce((acc, a) => acc + (a.value ?? 0), 0)
+  if (Math.abs(sum - candidate.total) >= 0.01) return false
+  return attribution.status === 'complete' || covers(candidate, today)
+}
+
+// Compare against the latest complete original snapshot before today (preferring yesterday, falling back to an earlier node).
+// Historical valuation, interpolation and carried account values are not comparison evidence.
 export function DailyAssetChange({ data, today }: { data: WealthData; today: Snapshot }) {
   const calendar = new Date(today.at)
   calendar.setDate(calendar.getDate() - 1)
   const yesterday = localDate(calendar.toISOString())
-  const candidates = data.history.snapshots.filter(p => p.date === yesterday && localDate(p.at) === yesterday && Number.isFinite(Date.parse(p.at)) && Date.parse(p.at) <= Date.parse(today.at))
-  const candidate: HistoricalPoint | undefined = candidates.sort((a, b) => b.at.localeCompare(a.at))[0]
-  const attribution = candidate ? attributeAssetChange(candidate, today) : undefined
-  const aggregateComplete = candidate && candidate.total !== null && Number.isFinite(candidate.total) && candidate.accounts.every(a => a.value !== null && Number.isFinite(a.value)) && Math.abs(candidate.accounts.reduce((sum, a) => sum + (a.value ?? 0), 0) - candidate.total) < .01
-  const previous = candidate && !candidate.manual && !candidate.periodDerived && !candidate.filled?.length && aggregateComplete && (attribution?.status === 'complete' || covers(candidate, today)) ? candidate : undefined
-  const result: AssetAttribution = previous && attribution ? attribution : { status: 'unknown', delta: null, effects: { fx: null, price: null, quantity: null }, residual: null, unknownCount: 0, rows: [] }
+  const todayMs = Date.parse(today.at)
+  const candidates = data.history.snapshots
+    .filter(p => p.date < today.date && localDate(p.at) === p.date && Number.isFinite(Date.parse(p.at)) && Date.parse(p.at) <= todayMs)
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || b.at.localeCompare(a.at))
+
+  let previous: HistoricalPoint | undefined
+  let matchedAttribution: AssetAttribution | undefined
+  for (const candidate of candidates) {
+    const nextAttribution = attributeAssetChange(candidate, today)
+    if (isBaselineCandidate(candidate, today, nextAttribution)) {
+      previous = candidate
+      matchedAttribution = nextAttribution
+      break
+    }
+  }
+
+  const isYesterday = previous?.date === yesterday
+  const daysAgo = previous ? Math.round(dayNumber(today.date) - dayNumber(previous.date)) : null
+  const title = !previous || isYesterday ? '今日資產變動' : '距上次快照變動'
+  const result: AssetAttribution = previous && matchedAttribution ? matchedAttribution : { status: 'unknown', delta: null, effects: { fx: null, price: null, quantity: null }, residual: null, unknownCount: 0, rows: [] }
   const missingFx = today.valuation?.entries.some(e => e.rate === null)
   const diff = result.delta
   const accountComparison = previous && result.status === 'unknown' ? compareSnapshotAccounts(previous, today) : null
@@ -38,16 +66,25 @@ export function DailyAssetChange({ data, today }: { data: WealthData; today: Sna
   const max = Math.max(...nonzero.map(c => Math.abs(c.value)), 0)
   const magnitude = nonzero.reduce((sum, cause) => sum + Math.abs(cause.value) / max, 0)
   const slices: DonutSlice[] = nonzero.map(cause => ({ ...cause, share: Math.abs(cause.value) / max / magnitude }))
-  const note = accountComparison ? accountComparison.status === 'complete' ? '帳戶差額' : '帳戶差額・部分資料不足' : !previous ? '沒有昨天的完整快照，尚無法比較。' : result.status === 'partial' ? '部分可拆解，仍有資料不足。' : result.status === 'unknown' ? '尚無法拆解，缺少相符估值依據。' : slices.length ? '' : '已知估值因素的淨影響皆為 0。'
+  const previousDateLabel = previous ? previous.date.replaceAll('-', '/') : ''
+  const nodePrefix = previous && !isYesterday ? `相較 ${previousDateLabel}（${daysAgo} 天前）` : ''
+  const detailNote = accountComparison
+    ? accountComparison.status === 'complete' ? '帳戶差額' : '帳戶差額・部分資料不足'
+    : !previous ? '沒有較早的完整快照，尚無法比較。'
+    : result.status === 'partial' ? '部分可拆解，仍有資料不足。'
+    : result.status === 'unknown' ? '尚無法拆解，缺少相符估值依據。'
+    : slices.length ? '' : '已知估值因素的淨影響皆為 0。'
+  const note = nodePrefix ? (detailNote ? `${nodePrefix}・${detailNote}` : nodePrefix) : detailNote
   const accountBasis = accountComparison ? `帳戶差額：比較快照記錄的新台幣帳戶值，尚未拆分匯率、價格或持倉原因。${accountComparison.status !== 'complete' ? '仍有未知項目；未解釋差額為 0 也不代表資料完整。' : ''}` : ''
   const chartBasis = accountComparison ? '圓環依各帳戶差額的絕對金額繪製，非淨變動占比。' : result.status !== 'complete' ? '資料不完整；未解釋差額為 0 也不代表完整拆解。' : '圓環依各因素絕對金額繪製，非淨變動占比。'
-  const basis = previous ? `${accountBasis}以昨天 ${previous.date.replaceAll('-', '/')} ${new Date(previous.at).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })} 的紀錄比較目前估值。${chartBasis}${missingFx ? '有資產缺少匯率，僅含可換算部分。' : ''}` : '沒有昨天的完整快照。'
+  const whenLabel = previous ? `${isYesterday ? '昨天 ' : ''}${previousDateLabel} ${new Date(previous.at).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit', hour12: false })}` : ''
+  const basis = previous ? `${accountBasis}以${whenLabel} 的紀錄比較目前估值。${chartBasis}${missingFx ? '有資產缺少匯率，僅含可換算部分。' : ''}` : '沒有較早的完整快照。'
   const chartLabel = accountComparison
     ? slices.length ? '帳戶差額，依絕對金額繪製，原因尚未拆解' : accountComparison.status === 'complete' ? '帳戶差額皆為零，原因尚未拆解' : '帳戶資料不足，尚有未知差額'
     : slices.length ? '資產變動原因，依絕對金額繪製' : !previous ? '尚無法比較資產變動原因' : result.status !== 'complete' ? '資料不足，尚無法拆解原因' : '已知估值因素淨影響為零'
-  return <section className="panel daily-asset-change" aria-label="今日資產變動">
+  return <section className="panel daily-asset-change" aria-label={title}>
     <div className="tile-stat daily-change-head">
-      <h3 className="tile-label">今日資產變動</h3>
+      <h3 className="tile-label">{title}</h3>
       <strong className={`daily-change-delta num ${diff !== null && diff > 0 ? 'up' : diff !== null && diff < 0 ? 'down' : ''}`}>{diff === null ? '尚無法比較' : <><small>NT$ </small>{signed(diff)}</>}</strong>
     </div>
     <div className="daily-change-chart"><Donut slices={slices} detail={slice => effectLabel(slice.value)} note={basis} label={chartLabel} /></div>

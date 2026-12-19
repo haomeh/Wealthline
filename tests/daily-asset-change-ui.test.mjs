@@ -39,16 +39,40 @@ test('daily card uses absolute cause slices with signed labels and no endpoint t
   dom.window.close()
 })
 
-test('older, future and same-day records do not substitute for yesterday', () => {
-  for (const date of ['2026-10-14T12:00:00', '2026-10-18T10:00:00', '2026-10-19T12:00:00']) {
+test('older complete snapshot is used as fallback with explicit node date, while future and same-day records do not substitute', () => {
+  const olderData = fixture()
+  olderData.history.snapshots[0] = history.snapshotOf(olderData.history.snapshots[0] ? (() => { const b = current(); b.fxRates.USD = 32; b.accounts[0].positions[0].quantity = 10; b.accounts[0].positions[0].price = 100; return b })() : current(), '2026-10-14T12:00:00')
+  const olderDom = render(olderData), olderDoc = olderDom.window.document
+  assert.match(olderDoc.querySelector('h3').textContent, /距上次快照變動/)
+  assert.match(olderDoc.querySelector('.daily-change-delta').textContent, /\+1,480/)
+  assert.match(olderDoc.querySelector('.daily-change-note').textContent, /相較 2026\/10\/14（4 天前）/)
+  assert.equal(segments(olderDoc).length, 3)
+  olderDom.window.close()
+
+  for (const date of ['2026-10-18T10:00:00', '2026-10-19T12:00:00']) {
     const d = fixture(); d.history.snapshots[0] = history.snapshotOf(d, date)
     const dom = render(d), doc = dom.window.document
-    assert.match(doc.querySelector('.daily-change-note').textContent, /沒有昨天的完整快照/)
+    assert.match(doc.querySelector('h3').textContent, /今日資產變動/)
+    assert.match(doc.querySelector('.daily-change-note').textContent, /沒有較早的完整快照/)
     assert.match(doc.querySelector('.daily-change-delta').textContent, /尚無法比較/)
     assert.equal(segments(doc).length, 0)
     assert.doesNotMatch(visibleText(doc), /NT\$ \+0/)
     dom.window.close()
   }
+})
+
+test('invalid yesterday record is skipped in favor of earlier complete snapshot when available', () => {
+  const d = fixture()
+  const b = current(); b.fxRates.USD = 32; b.accounts[0].positions[0].quantity = 10; b.accounts[0].positions[0].price = 100
+  const invalidYesterday = history.snapshotOf(b, '2026-10-17T12:00:00')
+  invalidYesterday.manual = true
+  const validEarlier = history.snapshotOf(b, '2026-10-15T12:00:00')
+  d.history.snapshots = [validEarlier, invalidYesterday]
+  const dom = render(d), doc = dom.window.document
+  assert.match(doc.querySelector('h3').textContent, /距上次快照變動/)
+  assert.match(doc.querySelector('.daily-change-delta').textContent, /\+1,480/)
+  assert.match(doc.querySelector('.daily-change-note').textContent, /相較 2026\/10\/15（3 天前）/)
+  dom.window.close()
 })
 
 test('legacy exact snapshot shows an observed account difference without inventing factor causes', () => {
