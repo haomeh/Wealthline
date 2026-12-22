@@ -737,3 +737,23 @@ test('explicit FX and quote refresh in an unchanged App spanning days captures o
   assert.match(dailyFactor('匯率影響'), /NT\$ \+1,000/)
   assert.equal(document.querySelector('.daily-change-note'), null)
 })
+
+test('automatic daily snapshot capture skips Saturday and Sunday and resumes on Monday', async t => {
+  // 2026-07-10 is Friday, 07-11 is Saturday, 07-12 is Sunday, 07-13 is Monday.
+  t.mock.timers.enable({ apis: ['Date'], now: new Date('2026-07-10T12:00:00') })
+  const fake = await marketDrive(attributionData())
+  await open('/app')
+  assert.equal(fake.drive.joined().history.snapshots.some(s => s.date === '2026-07-10'), true)
+  await unmountApp()
+
+  for (const weekend of ['2026-07-11T12:00:00', '2026-07-12T12:00:00']) {
+    t.mock.timers.setTime(new Date(weekend).getTime())
+    await open('/app')
+    assert.equal(fake.drive.joined().history.snapshots.some(s => s.date === weekend.slice(0, 10)), false, `${weekend} should not create an automatic snapshot`)
+    await unmountApp()
+  }
+
+  t.mock.timers.setTime(new Date('2026-07-13T12:00:00').getTime())
+  await open('/app')
+  assert.equal(fake.drive.joined().history.snapshots.some(s => s.date === '2026-07-13'), true)
+})

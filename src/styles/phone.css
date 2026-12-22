@@ -455,7 +455,9 @@ dialog.quick-classify::backdrop { background: rgba(30, 20, 12, .42); }
 
 /* Daily causes reuse the overview ring and shared chart tooltip. */
 .daily-asset-change { min-width: 0; }
+.daily-change-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .daily-change-head .tile-label { margin: 0; font-size: 13px; font-weight: 400; }
+.daily-change-mode button { padding: 3px 8px; font-size: 11px; }
 .overview-tiles .daily-change-head .daily-change-delta { white-space: normal; }
 .daily-change-chart { margin: 14px 0; }
 .daily-change-note { margin: 0; overflow-wrap: anywhere; }

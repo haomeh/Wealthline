@@ -291,6 +291,51 @@ test('TrendChart shows signed delta from previous non-null point in single and m
   assert.match(rows[1], /帳戶 A.*NT\$ 800.*−NT\$ 200 \(−20\.0%\)/)
 })
 
+test('Overview total-mode TrendChart tooltip lists increased and decreased accounts vs previous point', async () => {
+  globalThis.ResizeObserver = class {
+    constructor(cb) { this.cb = cb }
+    observe() { this.cb([{ contentRect: { width: 400 } }]) }
+    disconnect() {}
+  }
+  const prevDate = new Date(Date.now() - 5 * 86400_000).toISOString().slice(0, 10)
+  const d = {
+    ...model.emptyData(),
+    accounts: [
+      { id: 'a1', name: '中信活存', kind: 'bank', country: 'TW', category: '現金與外幣活存', positions: [{ id: 'p1', type: 'cash', currency: 'TWD', symbol: '', quantity: 15000, price: 1 }] },
+      { id: 'a2', name: '富邦證券', kind: 'investment', country: 'TW', category: '股票', positions: [{ id: 'p2', type: 'cash', currency: 'TWD', symbol: '', quantity: 8000, price: 1 }] },
+    ],
+    history: {
+      changes: [],
+      snapshots: [
+        {
+          date: prevDate,
+          at: `${prevDate}T12:00:00`,
+          total: 20000,
+          accounts: [
+            { id: 'a1', name: '中信活存', value: 10000 },
+            { id: 'a2', name: '富邦證券', value: 10000 },
+          ],
+          categories: { 現金與外幣活存: 10000, 股票: 10000 },
+        },
+      ],
+    },
+  }
+  const noop = () => {}
+  await mount(createElement(Overview, { data: d, onGoRates: noop, onNewAccount: noop, onImport: noop, onOpenAccount: noop }))
+  const hit = document.querySelector('.snapshot-timeline .trend svg rect[fill="transparent"]')
+  assert.ok(hit)
+  hit.getBoundingClientRect = () => ({ left: 50, width: 344, top: 0, height: 260, right: 394, bottom: 260 })
+  await act(async () => {
+    const ev = new dom.window.MouseEvent('pointermove', { bubbles: true, clientX: 390 })
+    Object.defineProperty(ev, 'pointerType', { value: 'mouse' })
+    hit.dispatchEvent(ev)
+  })
+  const subrows = [...document.querySelectorAll('.snapshot-timeline .trend-tip .tip-subrow')].map((el) => el.textContent)
+  assert.equal(subrows.length, 2)
+  assert.match(subrows[0], /中信活存\+NT\$ 5,000/)
+  assert.match(subrows[1], /富邦證券−NT\$ 2,000/)
+})
+
 test('QuantityHistory calendar highlights recorded days, periods, and lets empty days start prefilled entry', async () => {
   const requests = []
   const data = {

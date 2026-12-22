@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { fmt } from '../format'
 import { localDate, type Snapshot } from '../history'
 import type { WealthData } from '../model'
@@ -50,13 +51,16 @@ export function DailyAssetChange({ data, today }: { data: WealthData; today: Sna
     }
   }
 
+  const [viewMode, setViewMode] = useState<'factors' | 'accounts'>('factors')
   const isYesterday = previous?.date === yesterday
   const daysAgo = previous ? Math.round(dayNumber(today.date) - dayNumber(previous.date)) : null
   const title = !previous || isYesterday ? '今日資產變動' : '距上次快照變動'
   const result: AssetAttribution = previous && matchedAttribution ? matchedAttribution : { status: 'unknown', delta: null, effects: { fx: null, price: null, quantity: null }, residual: null, unknownCount: 0, rows: [] }
   const missingFx = today.valuation?.entries.some(e => e.rate === null)
   const diff = result.delta
-  const accountComparison = previous && result.status === 'unknown' ? compareSnapshotAccounts(previous, today) : null
+  const observedAccounts = previous ? compareSnapshotAccounts(previous, today) : null
+  const canToggleAccounts = !!previous && result.status !== 'unknown' && !!observedAccounts && observedAccounts.rows.length > 0
+  const accountComparison = previous && (result.status === 'unknown' || (canToggleAccounts && viewMode === 'accounts')) ? observedAccounts : null
   const causes: { id: string; label: string; value: number | null; color: string }[] = accountComparison
     ? accountComparison.rows.map((row, i) => ({ id: `account:${row.id}`, label: row.name, value: row.delta, color: `var(--s${i % 8 + 1})` }))
     : FACTORS.map((factor, i) => ({ id: `factor:${factor.key}`, label: factor.label, value: result.effects[factor.key], color: `var(--s${i + 1})` }))
@@ -84,7 +88,15 @@ export function DailyAssetChange({ data, today }: { data: WealthData; today: Sna
     : slices.length ? '資產變動原因，依絕對金額繪製' : !previous ? '尚無法比較資產變動原因' : result.status !== 'complete' ? '資料不足，尚無法拆解原因' : '已知估值因素淨影響為零'
   return <section className="panel daily-asset-change" aria-label={title}>
     <div className="tile-stat daily-change-head">
-      <h3 className="tile-label">{title}</h3>
+      <div className="daily-change-title-row">
+        <h3 className="tile-label">{title}</h3>
+        {canToggleAccounts && (
+          <div className="segmented daily-change-mode" role="group" aria-label="變動檢視方式">
+            <button type="button" className={viewMode === 'factors' ? 'on' : ''} aria-pressed={viewMode === 'factors'} onClick={() => setViewMode('factors')}>依原因</button>
+            <button type="button" className={viewMode === 'accounts' ? 'on' : ''} aria-pressed={viewMode === 'accounts'} onClick={() => setViewMode('accounts')}>依帳戶</button>
+          </div>
+        )}
+      </div>
       <strong className={`daily-change-delta num ${diff !== null && diff > 0 ? 'up' : diff !== null && diff < 0 ? 'down' : ''}`}>{diff === null ? '尚無法比較' : <><small>NT$ </small>{signed(diff)}</>}</strong>
     </div>
     <div className="daily-change-chart"><Donut slices={slices} detail={slice => effectLabel(slice.value)} note={basis} label={chartLabel} /></div>

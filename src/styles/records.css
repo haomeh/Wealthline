@@ -311,6 +311,34 @@ button.add-currency-toggle {
   opacity: 0.86;
 }
 
+.tip-breakdown {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 3px;
+  padding-top: 4px;
+  border-top: 1px solid color-mix(in srgb, var(--surface) 22%, transparent);
+}
+
+.tip-subrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.86em;
+  opacity: 0.92;
+}
+
+.tip-subrow .label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tip-subrow .tip-delta {
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+
 .legend.inline {
   display: flex;
   flex-wrap: wrap;

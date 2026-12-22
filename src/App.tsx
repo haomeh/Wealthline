@@ -274,9 +274,13 @@ export default function App() {
   // The first sign-in of the day records that day's values with fresh prices, so the
   // daily history fills in without the user having to save. Only market data changes:
   // `market` is the saved file with new prices and rates, so no edits are logged.
+  // Weekends are skipped because markets are closed and automatic snapshots add redundant points.
   async function recordToday(market: WealthData) {
     const version = sessionVersion.current
-    const at = new Date().toISOString()
+    const now = new Date()
+    const day = now.getDay()
+    if (day === 0 || day === 6) return
+    const at = now.toISOString()
     const last = saved.current
     if (!last || (!market.accounts.length && !market.liabilities?.length) || dirtyRef.current || savingRef.current) return
     if (last.history.snapshots.some((s) => s.date === localDate(at)) || last.history.quantityDays?.some(d => d.date === localDate(at))) return

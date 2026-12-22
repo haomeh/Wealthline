@@ -9,7 +9,8 @@ import type { HistoricalPoint } from '../quantityHistory'
 import { localDate, snapshotOf, totalPoints } from '../history'
 import { seriesFor, MODES, type Mode } from './historySeries'
 import { SnapshotDetails } from './SnapshotDetails'
-import { TrendChart } from './TrendChart'
+import { TrendChart, type TrendBreakdownItem } from './TrendChart'
+import { compareSnapshotAccounts } from '../snapshotAccountChange'
 import { Donut } from './Donut'
 import { useHistoricalValuations } from '../useHistoricalValuations'
 import { balanceSheet } from '../liabilities'
@@ -295,7 +296,12 @@ export function Overview({ data: loaded, onGoHistory, onGoRates, onGoLiabilities
               {trendControls}
             </div>
           )}
-          <TrendChart dates={chartPoints.map(p => p.date)} series={seriesFor(mode, chartPoints, accountNames)} area={mode === 'total'} />
+          <TrendChart
+            dates={chartPoints.map(p => p.date)}
+            series={seriesFor(mode, chartPoints, accountNames)}
+            area={mode === 'total'}
+            breakdown={mode === 'total' ? (i) => pointAccountBreakdown(chartPoints, i) : undefined}
+          />
           {/* The summary always names the node on screen, so a past date is visible even when the scrubber is closed. */}
           <details className={current ? 'timeline-browse' : 'timeline-browse viewing-past'}>
             <summary>
@@ -403,6 +409,33 @@ const monthsBack = (now: string, months: number) => {
   d.setMonth(d.getMonth() - months)
   return localDate(d.toISOString())
 }
+function pointAccountBreakdown(points: HistoricalPoint[], index: number): TrendBreakdownItem[] {
+  const curr = points[index]
+  if (!curr || curr.total === null || !Number.isFinite(curr.total)) return []
+  let prev: HistoricalPoint | undefined
+  for (let j = index - 1; j >= 0; j--) {
+    const p = points[j]
+    if (p.total !== null && Number.isFinite(p.total)) {
+      prev = p
+      break
+    }
+  }
+  if (!prev) return []
+  const comparison = compareSnapshotAccounts(prev, curr)
+  const changed = comparison.rows
+    .filter((row) => Math.round(row.delta) !== 0)
+    .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
+  const items: TrendBreakdownItem[] = changed.slice(0, 5).map((row) => ({ label: row.name, delta: row.delta }))
+  if (changed.length > 5) {
+    const restSum = changed.slice(5).reduce((sum, row) => sum + row.delta, 0)
+    if (Math.round(restSum) !== 0) items.push({ label: `其餘 ${changed.length - 5} 個帳戶`, delta: restSum })
+  }
+  if (comparison.residual !== null && Math.round(comparison.residual) !== 0) {
+    items.push({ label: '其他／未涵蓋帳戶', delta: comparison.residual })
+  }
+  return items
+}
+
 function rangeStart(range: Range, now: string) {
   return range === 'all' ? '' : monthsBack(now, range === '1m' ? 1 : range === '3m' ? 3 : 12)
 }

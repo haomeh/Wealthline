@@ -8,6 +8,11 @@ export interface Series {
   values: (number | null)[] // one per date
 }
 
+export interface TrendBreakdownItem {
+  label: string
+  delta: number
+}
+
 const HEIGHT = 260
 const PAD = { top: 12, right: 16, bottom: 28, left: 60 }
 const compact = (digits: number) => new Intl.NumberFormat('zh-TW', { notation: 'compact', maximumFractionDigits: digits })
@@ -60,16 +65,21 @@ const prevValueOf = (values: (number | null)[], index: number): number | null =>
   return null
 }
 
+const formatSignedMoney = (diff: number, currency: string, digits: number): string => {
+  const sign = diff > 0 ? '+' : diff < 0 ? '−' : ''
+  return `${sign}${currency} ${fmt(Math.abs(diff), digits)}`
+}
+
 const formatDelta = (current: number, previous: number, currency: string, digits: number, withPrefix: boolean): string => {
   const diff = current - previous
   const sign = diff > 0 ? '+' : diff < 0 ? '−' : ''
   const pct = previous !== 0 ? (diff / Math.abs(previous)) * 100 : null
   const pctText = pct !== null ? ` (${sign}${Math.abs(pct).toFixed(1)}%)` : ''
-  return `${withPrefix ? '較前點 ' : ''}${sign}${currency} ${fmt(Math.abs(diff), digits)}${pctText}`
+  return `${withPrefix ? '較前點 ' : ''}${formatSignedMoney(diff, currency, digits)}${pctText}`
 }
 
 // Values over time on one shared axis, with a crosshair that lists every series on hover.
-export function TrendChart({ dates, series, area = false, label = '資產走勢圖', currency = 'NT$', monthly = false, onSelect }: { dates: string[]; series: Series[]; area?: boolean; label?:string; currency?:string; monthly?:boolean; onSelect?:(date:string)=>void }) {
+export function TrendChart({ dates, series, area = false, label = '資產走勢圖', currency = 'NT$', monthly = false, onSelect, breakdown }: { dates: string[]; series: Series[]; area?: boolean; label?:string; currency?:string; monthly?:boolean; onSelect?:(date:string)=>void; breakdown?: (index: number) => TrendBreakdownItem[] }) {
   const [ref, width] = useWidth<HTMLDivElement>()
   const [hoverIndex, setHover] = useState<number | null>(null)
   const hover = hoverIndex !== null && hoverIndex < dates.length ? hoverIndex : null
@@ -198,6 +208,21 @@ export function TrendChart({ dates, series, area = false, label = '資產走勢�
                 </span>
               )
             })}
+          {(() => {
+            const extra = breakdown?.(hover) ?? []
+            if (!extra.length) return null
+            const digits = monthly ? 2 : 0
+            return (
+              <div className="tip-breakdown">
+                {extra.map((item, idx) => (
+                  <span key={`${item.label}:${idx}`} className="tip-subrow">
+                    <span className="label">{item.label}</span>
+                    <span className="tip-delta">{formatSignedMoney(item.delta, currency, digits)}</span>
+                  </span>
+                ))}
+              </div>
+            )
+          })()}
         </div>
       )}
       {series.length > 1 && (
