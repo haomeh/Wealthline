@@ -194,10 +194,12 @@ test('ring pointer, keyboard focus, Enter, Escape and mobile-style click expose 
     assert.ok(byAccountBtn, 'DailyAssetChange offers account breakdown toggle when factor attribution is available')
     await act(() => byAccountBtn.click())
     assert.deepEqual(segments(document).map(n => n.getAttribute('aria-label')), ['Bank NT$ +1,480'])
+    assert.match(document.querySelector('.daily-change-list')?.textContent ?? '', /BankNT\$ \+1,480/)
     assert.match(document.querySelector('.daily-change-note').textContent, /帳戶差額/)
     const byFactorBtn = [...document.querySelectorAll('.daily-change-mode button')].find(b => b.textContent === '依原因')
     await act(() => byFactorBtn.click())
     assert.equal(segments(document).length, 3)
+    assert.equal(document.querySelector('.daily-change-list'), null)
     delete d.history.snapshots[0].valuation
     await act(() => root.render(createElement(DailyAssetChange, { data: d, today: history.snapshotOf(d, at) })))
     await act(() => segments(document)[0].dispatchEvent(new window.MouseEvent('click', { bubbles: true })))

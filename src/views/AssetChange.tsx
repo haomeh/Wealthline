@@ -100,6 +100,17 @@ export function DailyAssetChange({ data, today }: { data: WealthData; today: Sna
       <strong className={`daily-change-delta num ${diff !== null && diff > 0 ? 'up' : diff !== null && diff < 0 ? 'down' : ''}`}>{diff === null ? '尚無法比較' : <><small>NT$ </small>{signed(diff)}</>}</strong>
     </div>
     <div className="daily-change-chart"><Donut slices={slices} detail={slice => effectLabel(slice.value)} note={basis} label={chartLabel} /></div>
+    {accountComparison && nonzero.length > 0 && (
+      <ul className="daily-change-list" aria-label="各帳戶變動明細">
+        {[...nonzero].sort((a, b) => Math.abs(b.value) - Math.abs(a.value)).map((item) => (
+          <li key={item.id}>
+            <i style={{ background: item.color }} aria-hidden="true" />
+            <span className="daily-change-name">{item.label}</span>
+            <strong className={`num ${item.value > 0 ? 'up' : item.value < 0 ? 'down' : ''}`}>NT$ {signed(item.value)}</strong>
+          </li>
+        ))}
+      </ul>
+    )}
     {(note || missingFx) && <p className="daily-change-note muted small" role={result.status !== 'complete' ? 'status' : undefined}>{note}{missingFx && ' 缺少匯率。'}</p>}
   </section>
 }
